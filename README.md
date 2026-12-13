@@ -1,317 +1,167 @@
 # KoreanMate
 
-KoreanMate is an AI-powered Korean learning assistant built to demonstrate AWS cloud architecture, infrastructure as code, CI/CD automation, security, observability, and Kubernetes-based operations.
+**An AI-powered Korean learning web app, built on AWS twice to compare two ways of running it: Serverless (kept running) and Amazon EKS (validated, then decommissioned).**
 
-The project provides Korean writing correction, conversation generation, level testing, learning history, and daily AI usage tracking.
-
-This portfolio is implemented in two infrastructure versions:
-
-```text
-KoreanMate
-├── Serverless Version
-│   └── Main cost-optimized cloud application
-│
-└── EKS Version
-    └── Kubernetes operation validation environment
-```
+> AWS Seoul Region `ap-northeast-2` · `dev` environment · Terraform IaC · GitHub Actions with GitHub OIDC
 
 ---
 
-## 1. Project Overview
+## What KoreanMate Does
 
-KoreanMate helps Korean language learners practice writing, conversation, and level assessment with AI support.
+KoreanMate helps people who are learning Korean as a second language.
 
-The main goal of this project is not only to build an AI web application, but also to demonstrate practical cloud engineering skills:
-
-* AWS Serverless architecture design
-* Terraform-based infrastructure as code
-* Cognito-based authentication and user isolation
-* AI API usage control for cost management
-* CI/CD automation with GitHub Actions
-* GitHub OIDC-based secure deployment
-* CloudWatch, X-Ray, Grafana, and CloudTrail-based operations
-* EKS-based Kubernetes deployment
-* Argo CD GitOps workflow
-* Trivy security scanning
-* Prometheus/Grafana Kubernetes monitoring
-* Runbook, troubleshooting, and evidence documentation
+- **Writing Correction**: corrects Korean sentences the user writes, using Amazon Bedrock
+- **Conversation Generation**: creates Korean conversation examples for real-life situations
+- **Level Test**: estimates the user's Korean proficiency
+- **Learning History**: saves each result per user in DynamoDB
+- **Daily Usage Limits**: caps AI requests per user and returns `429 Too Many Requests` once the limit is reached
+- **User Data Isolation**: identifies each user by their Amazon Cognito `sub` claim
 
 ---
 
-## 2. Main Features
+## Two Versions at a Glance
 
-| Feature                 | Description                                     |
-| ----------------------- | ----------------------------------------------- |
-| Writing Correction      | Corrects Korean sentences using AI              |
-| Conversation Generation | Generates Korean conversation examples by topic |
-| Level Test              | Estimates the user's Korean level               |
-| Learning History        | Stores and retrieves user learning records      |
-| Usage Tracking          | Tracks daily AI usage by user                   |
-| User Authentication     | Uses Cognito-based login and JWT authentication |
+The application features are the same in both versions. What changes is how the backend is run, deployed, secured, and observed.
+
+| | Serverless Version | EKS Version |
+|---|---|---|
+| **Status** | Running | Decommissioned after validation |
+| **Purpose** | Run the service at low cost | Validate Kubernetes operations |
+| **Compute** | 6 Lambda functions, one per feature | Express (Node.js/TypeScript) container on an EKS Managed NodeGroup |
+| **API Entry** | API Gateway HTTP API + Cognito JWT Authorizer | ALB provisioned by AWS Load Balancer Controller (Ingress, `ip` target type) |
+| **Frontend** | React/Vite on S3 + CloudFront (OAC) | Not deployed (out of scope) |
+| **AWS Access** | Lambda Execution Role | IRSA (separate roles for the Backend Pod and the ALB Controller) |
+| **CI/CD** | GitHub Actions CI + manual Deploy (Terraform Plan/Apply, S3 Sync, CloudFront Invalidation) | GitHub Actions image build → Trivy → ECR Push, then Argo CD GitOps sync |
+| **Observability** | CloudWatch, X-Ray, Grafana Cloud, CloudTrail, SNS Email alarms | Prometheus, Grafana, kube-state-metrics, node-exporter |
+| **Security** | WAF, KMS Customer Managed Keys, CloudFront OAC, Trivy FS/IaC scans, GitHub OIDC | IRSA, dedicated ServiceAccount, Namespace isolation, Trivy image scan, GitHub OIDC |
+| **Observed AWS Cost** | About **$0.30/day** (31-day average, excluding tax) | **$17.90** total AWS cost on the peak day (June 13, 2026) |
+
+See [`docs/overview.md`](docs/overview.md) for the full comparison and how the cost figures were measured.
 
 ---
 
-## 3. Architecture Versions
+## Architecture
 
-## 3.1 Serverless Version
+### Serverless Version
 
-The Serverless version is the main operating version of KoreanMate.
-
-It is designed for cost efficiency, managed service usage, authentication, observability, and operational documentation.
+<img src="docs/serverless/images/serverless-design/architecture-overview.png" width="900" alt="KoreanMate Serverless architecture">
 
 ```text
 User
   ↓
-CloudFront + WAF
+CloudFront + WAF → S3 (React/Vite static files)
   ↓
-S3 Static Frontend
+API Gateway HTTP API + Cognito JWT Authorizer
   ↓
-API Gateway HTTP API + JWT Authorizer
+Lambda: correction · conversation · level-test · profile · history · usage
   ↓
-Lambda Functions
-  ↓
-DynamoDB / Bedrock
+DynamoDB (LearningRecords · UsageLimits · UserProfiles) / Amazon Bedrock / SSM Parameter Store
 ```
 
-Main components:
+### EKS Version
 
-| Area             | Technology                       |
-| ---------------- | -------------------------------- |
-| Frontend Hosting | S3, CloudFront                   |
-| API              | API Gateway HTTP API             |
-| Compute          | AWS Lambda                       |
-| Auth             | Amazon Cognito                   |
-| Database         | DynamoDB                         |
-| AI               | Amazon Bedrock                   |
-| Security         | IAM, KMS, WAF, CloudTrail        |
-| Observability    | CloudWatch, X-Ray, Grafana Cloud |
-| Cost Control     | Usage limit, AWS Budgets         |
-| CI/CD            | GitHub Actions, GitHub OIDC      |
-| IaC              | Terraform                        |
-
----
-
-## 3.2 EKS Version
-
-The EKS version is a separate validation environment for Kubernetes operations.
-
-It is not intended to replace the Serverless version.
-It is used to demonstrate container deployment, GitOps, IRSA, security scanning, and Kubernetes monitoring.
+<img src="docs/eks/images/eks-design/eks-architecture-overview.png" width="900" alt="KoreanMate EKS architecture">
 
 ```text
-User / API Client
+API Client
   ↓
-Application Load Balancer
+Application Load Balancer (created from Kubernetes Ingress)
   ↓
-Kubernetes Ingress
+Target Group (Pod IP) → Backend Pod :3000 (Express)
   ↓
-Kubernetes Service
-  ↓
-Backend Pod
-  ↓
-IRSA
-  ↓
-DynamoDB / SSM Parameter Store / Bedrock
+IRSA → DynamoDB / SSM Parameter Store / Amazon Bedrock
+
+GitHub Actions → Docker Build → Trivy Scan → Amazon ECR
+GitHub (eks branch, deploy/k8s/backend) → Argo CD → EKS
+Prometheus → Grafana → Cluster / Namespace / Pod metrics
 ```
 
-Main components:
+---
 
-| Area          | Technology                        |
-| ------------- | --------------------------------- |
-| Container     | Docker                            |
-| Registry      | Amazon ECR                        |
-| Orchestration | Amazon EKS                        |
-| Ingress       | AWS Load Balancer Controller, ALB |
-| IAM           | IRSA                              |
-| GitOps        | Argo CD                           |
-| Security Scan | Trivy                             |
-| Monitoring    | Prometheus, Grafana               |
-| IaC           | Terraform                         |
-| CI/CD         | GitHub Actions                    |
+## Key Results
+
+**Serverless**
+- Verified the full path from the browser through CloudFront, API Gateway, Lambda, and Bedrock to DynamoDB
+- Verified `401` for a missing or expired JWT, `200` for a valid JWT, and `429` when the daily limit is exceeded
+- Observed cost of $9.38 over 31 days (June 17 to July 17, 2026, excluding tax). AWS WAF accounted for $7.11 of that.
+
+**EKS**
+- Provisioned the EKS Cluster, NodeGroup, ECR, and IRSA with Terraform
+- Called `/correction`, `/conversation`, and `/level-test` successfully through the ALB Ingress
+- Confirmed the Argo CD Application as `Synced` / `Healthy` and the Prometheus targets as `UP`, and viewed Backend Pod metrics in Grafana
+- Used Cost Explorer to trace the high daily EKS cost to **Kubernetes Extended Support**: $12.00 of the $14.40 EKS cost on June 13 (83.3%)
+- After decommissioning, confirmed with the AWS CLI that no EKS cluster, ALB, available EBS volume, NAT Gateway, ECR repository, or `/aws/eks` log group remained
 
 ---
 
-## 4. Serverless vs EKS
-
-| Item          | Serverless Version                 | EKS Version                          |
-| ------------- | ---------------------------------- | ------------------------------------ |
-| Role          | Main operating version             | Kubernetes validation version        |
-| Compute       | Lambda                             | EKS Backend Pod                      |
-| API Entry     | API Gateway                        | ALB Ingress                          |
-| Deployment    | GitHub Actions + Terraform         | GitHub Actions + ECR + Argo CD       |
-| AWS Access    | Lambda Execution Role              | IRSA Pod Role                        |
-| Observability | CloudWatch / X-Ray / Grafana Cloud | Prometheus / Grafana                 |
-| Cost Model    | Request-based cost                 | Cluster / Node / ALB continuous cost |
-| Maintenance   | Can be kept running                | Destroy or minimize after validation |
-
-More details: [Project Overview](./docs/overview.md)
-
----
-
-## 5. Repository Structure
+## Repository Structure
 
 ```text
-apps/
-├── frontend/
-└── backend/
-
-infra/
-├── serverless/
-└── eks/
-
-deploy/
-└── k8s/
-    ├── backend/
-    ├── argocd/
-    └── monitoring/
-
-docs/
-├── overview.md
-├── serverless/
-│   ├── project-plan.md
-│   ├── eks-design.md
-│   ├── runbook.md
-│   ├── troubleshooting.md
-│   └── evidence.md
-│
-└── eks/
-    ├── project-plan.md
-    ├── eks-design.md
-    ├── runbook.md
-    ├── troubleshooting.md
-    └── evidence.md
+Portfolio_2nd/
+├── README.md
+├── apps/
+│   ├── backend/        # Node.js/TypeScript backend (Lambda handlers + Express server entrypoint)
+│   └── frontend/       # React/Vite frontend
+├── infra/
+│   ├── bootstrap/      # Terraform remote backend (S3 state bucket + DynamoDB lock table)
+│   ├── serverless/     # Terraform for the Serverless version (envs/dev)
+│   └── eks/            # Terraform for the EKS version (envs/dev)
+├── deploy/
+│   └── k8s/backend/    # Kubernetes manifests synced by Argo CD
+└── docs/
+    ├── overview.md     # Comparison of the two versions
+    ├── serverless/     # Serverless documents + images
+    └── eks/            # EKS documents + images
 ```
 
----
-
-## 6. Documentation
-
-## Common
-
-* [Project Overview](./docs/overview.md)
-
-## Serverless Version
-
-* [Serverless Project Plan](./docs/serverless/project-plan.md)
-* [Serverless Architecture](./docs/serverless/serverless-design.md)
-* [Serverless Runbook](./docs/serverless/runbook.md)
-* [Serverless Troubleshooting](./docs/serverless/troubleshooting.md)
-* [Serverless Evidence](./docs/serverless/evidence.md)
-
-## EKS Version
-
-* [EKS Project Plan](./docs/eks/project-plan.md)
-* [EKS Architecture](./docs/eks/eks-design.md)
-* [EKS Runbook](./docs/eks/runbook.md)
-* [EKS Troubleshooting](./docs/eks/troubleshooting.md)
-* [EKS Evidence](./docs/eks/evidence.md)
+> The EKS work was developed on the `eks` branch, which is also the Argo CD target revision.
 
 ---
 
-## 7. Key Validation Evidence
+## Documentation
 
-## Serverless Evidence
-
-* CloudFront frontend deployment
-* API Gateway JWT Authorizer
-* Lambda API execution
-* DynamoDB user-based data storage
-* Cognito JWT `sub` based user isolation
-* Bedrock integration
-* Usage limit 429 response
-* CloudWatch Logs / X-Ray traces
-* CloudTrail audit logging
-* AWS Budgets and SNS Email notification
-* GitHub Actions deployment with OIDC
-
-## EKS Evidence
-
-* EKS Cluster and NodeGroup creation
-* ECR backend image push
-* GitHub Actions Docker image build
-* Trivy image scan
-* AWS Load Balancer Controller
-* Backend Pod IRSA
-* Kubernetes Deployment / Service / Ingress
-* ALB `/health` and API validation
-* Argo CD `Synced` / `Healthy`
-* Prometheus Targets `UP`
-* Grafana Backend Pod metrics
+| Document | Serverless | EKS |
+|---|---|---|
+| Overview and comparison | [overview.md](docs/overview.md) | [overview.md](docs/overview.md) |
+| Project Plan | [project-plan.md](docs/serverless/project-plan.en.md) | [project-plan.md](docs/eks/project-plan.en.md) |
+| Architecture Design | [serverless-design.md](docs/serverless/serverless-design.en.md) | [eks-design.md](docs/eks/eks-design.en.md) |
+| Evidence | [evidence.md](docs/serverless/evidence.en.md) | [evidence.md](docs/eks/evidence.en.md) |
+| Runbook | [runbook.md](docs/serverless/runbook.en.md) | [runbook.md](docs/eks/runbook.en.md) |
+| Troubleshooting | [troubleshooting.md](docs/serverless/troubleshooting.en.md) | [troubleshooting.md](docs/eks/troubleshooting.en.md) |
 
 ---
 
-## 8. Cost Control Strategy
+## Troubleshooting Highlights
 
-The Serverless version is designed to be kept as the main cost-optimized operating version.
-
-The EKS version is used for validation and documentation because EKS creates continuous costs even when traffic is low.
-
-EKS cost-related resources include:
-
-* EKS Control Plane
-* Worker Nodes
-* Application Load Balancer
-* EBS volumes
-* CloudWatch Logs
-* Prometheus / Grafana resources
-
-After validation, screenshots, and documentation are completed, the EKS resources should be minimized or destroyed.
-
-```bash
-cd infra/eks/envs/dev
-terraform destroy
-```
+| Version | Issue | Lesson |
+|---|---|---|
+| Serverless | Terraform apply in GitHub Actions tried to recreate existing resources | Terraform state must be shared through a remote backend (S3 + DynamoDB lock) |
+| Serverless | A `dev-user-001` fallback remained after Cognito integration | Authentication and per-user data isolation are separate concerns |
+| Serverless | Trivy IaC scan flagged CloudTrail encryption | Apply a Customer Managed KMS Key where the risk justifies it, and document the exceptions |
+| Serverless | Grafana Cloud could not read CloudWatch Logs | Check the trust policy and the permission policy separately |
+| EKS | Backend Pod failed with a `ZodError` (`BEDROCK_MODEL_ID` missing) | A local `.env` file is not injected into a Pod |
+| EKS | GitHub OIDC role assumption failed, then ECR login failed | Trust Policy (branch condition) and Permission Policy are separate layers |
+| EKS | Argo CD `CreateContainerConfigError` | A missing `argocd-redis` Secret; `kubectl describe` Events showed it |
+| EKS | Pods stuck in `Pending` on t3.small | The per-node Pod limit (11) was reached before CPU or memory |
 
 ---
 
-## 9. Troubleshooting and Operations
+## Tech Stack
 
-This project includes operational documentation to show how issues were investigated and resolved.
-
-| Document        | Purpose                                                    |
-| --------------- | ---------------------------------------------------------- |
-| Runbook         | Operational checks and recovery steps                      |
-| Troubleshooting | Real issues, root causes, attempts, and lessons learned    |
-| Evidence        | Screenshots and command results proving the implementation |
-
-Key troubleshooting topics include:
-
-* Terraform remote state issue
-* Cognito `dev-user-001` fallback removal
-* CloudTrail KMS security scan warning
-* Grafana CloudWatch Logs permission issue
-* Backend Pod environment variable issue
-* Argo CD Redis Secret issue
-* EKS node Pod capacity issue
-* Prometheus Pending issue
+| Category | Technology |
+|---|---|
+| Frontend | React, Vite, TypeScript, Tailwind CSS |
+| Backend | Node.js, TypeScript, AWS Lambda, Express |
+| Auth | Amazon Cognito, API Gateway JWT Authorizer |
+| AI | Amazon Bedrock |
+| Data / Config | DynamoDB, SSM Parameter Store |
+| Container / Orchestration | Docker, Amazon ECR, Amazon EKS, AWS Load Balancer Controller |
+| Security | IAM, IRSA, KMS, WAF, Trivy, GitHub OIDC |
+| Observability | CloudWatch, X-Ray, Grafana Cloud, CloudTrail, SNS, Prometheus, Grafana |
+| IaC / CI/CD / GitOps | Terraform, GitHub Actions, Argo CD |
 
 ---
 
-## 10. Project Highlights
+## Limitations
 
-* Built an AI Korean learning assistant with AWS services
-* Implemented user-based AI usage limits to control Bedrock cost
-* Used Cognito JWT `sub` for user data isolation
-* Managed infrastructure with Terraform
-* Built a cost-optimized Serverless version as the main architecture
-* Built a separate EKS version to validate Kubernetes operations
-* Automated CI/CD with GitHub Actions
-* Removed long-term AWS credentials from deployment using GitHub OIDC
-* Used IRSA for Pod-level AWS permissions in EKS
-* Added Trivy security scanning
-* Verified monitoring with CloudWatch, X-Ray, Grafana Cloud, Prometheus, and Grafana
-* Documented evidence, runbooks, and troubleshooting records
-
----
-
-## 11. Summary
-
-KoreanMate demonstrates both cost-optimized serverless operations and Kubernetes-based cloud engineering.
-
-The Serverless version shows how to build and operate a practical AI web application with managed AWS services.
-
-The EKS version shows how the same backend can be containerized, deployed to Kubernetes, secured with IRSA, managed with GitOps, scanned with Trivy, and monitored with Prometheus/Grafana.
-
-This project is designed as a cloud and DevOps engineering portfolio with practical documentation, operational evidence, and cost-aware infrastructure decisions.
-
-
+Both versions are `dev` environments built for a portfolio. Planned improvements include restricting Bedrock IAM permissions to specific model ARNs, DynamoDB transactions for usage counts, and Zod validation of AI responses (Serverless). For EKS, they include HTTPS with ACM, HPA and Karpenter, NetworkPolicy, and External Secrets. Each design document lists them in full.

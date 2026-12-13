@@ -1,38 +1,32 @@
-# KoreanMate Project Plan
+# KoreanMate Serverless Project Plan
 
-> Related documents: `docs/serverless-design.md`, `docs/troubleshooting.md`, `docs/runbook.md`
+> Related Documents: `docs/overview.md`, `docs/serverless/serverless-design.en.md`, `docs/serverless/runbook.en.md`, `docs/serverless/troubleshooting.en.md`, `docs/serverless/evidence.en.md`
 
 ---
 
 ## 1. Project Overview
 
-KoreanMate is an AI-powered Korean learning web application for non-native learners of Korean.
+KoreanMate is an AI-powered Korean language learning web application designed for non-native Korean learners.
 
-Users can use the following features:
+Users can access Korean sentence correction, situational conversation generation, and level tests. Learning results and usage data are stored individually for each user.
 
-- Korean writing correction
-- Situation-based Korean conversation generation
-- Korean level testing
-- User-specific learning history lookup
-- Daily usage tracking
-
-The purpose of this project is not simply to build an AI web application. The main goal is to design and implement a realistic AWS Serverless operating environment at a portfolio level.
+The purpose of this project is not simply to develop an AI web application, but to design and implement an AWS Serverless operational architecture at a portfolio level.
 
 ---
 
 ## 2. Problem Definition
 
-Korean learners commonly face the following problems.
+Korean language learners face the following challenges.
 
-| Problem | Description |
-|---|---|
-| Difficulty checking natural expressions | Learners often cannot easily verify whether their Korean sentences sound natural in real usage. |
-| Lack of situation-based conversation examples | It is difficult to generate conversation examples tailored to real-life contexts such as ordering food, travelling, or business situations. |
-| Lack of level-based feedback | Learners often do not receive explanations and corrections that match their current Korean level. |
-| Lack of structured learning records | General AI tools do not systematically manage previous learning results, usage history, and personal settings. |
-| Need to control AI API costs | AI API usage increases costs based on request volume, so usage limits are required. |
+| Problem |
+|---|
+| Difficulty determining whether written Korean sentences sound natural |
+| Difficulty creating Korean conversation examples for real-life situations such as food ordering, travel, and business |
+| Difficulty receiving explanations and corrections appropriate to their Korean proficiency level |
+| General AI services provide limited systematic management of learning history, usage data, and personalized settings |
+| AI API costs increase with request volume, requiring usage limits |
 
-KoreanMate addresses these problems through AI correction, conversation generation, level testing, learning history storage, and usage limit control.
+KoreanMate addresses these challenges through AI-powered correction, conversation generation, level tests, learning history storage, and usage limits.
 
 ---
 
@@ -42,68 +36,66 @@ KoreanMate addresses these problems through AI correction, conversation generati
 
 | Goal | Description |
 |---|---|
-| Writing correction | The AI corrects Korean sentences entered by the user. |
-| Conversation generation | The AI generates Korean conversation examples based on the situation entered by the user. |
-| Level testing | The service estimates the user’s Korean learning level based on their Korean input. |
-| Learning history storage | AI learning results are stored and retrieved per user. |
-| Usage limiting | Daily usage is limited per user to control costs. |
-| Login-based user isolation | User data is separated based on Cognito authentication information. |
+| Writing Correction | Correct Korean sentences entered by users using AI |
+| Conversation Generation | Generate Korean conversation examples based on user-provided situations |
+| Level Test | Estimate the user's Korean proficiency level based on their input |
+| Learning History | Store and retrieve AI-generated learning results for each user |
+| Usage Limits | Control costs by enforcing user-specific daily usage limits |
+| User Data Isolation | Separate user data based on Cognito authentication information |
 
 ### 3.2 Infrastructure Goals
 
 | Goal | Description |
 |---|---|
-| Serverless architecture | Build the system around API Gateway, Lambda, DynamoDB, S3, and CloudFront. |
-| IaC | Manage major AWS resources with Terraform. |
-| Authentication and authorization | Use Cognito and API Gateway JWT Authorizer. |
-| Cost management | Apply usage limits, DynamoDB On-demand, and AWS Budgets. |
-| Security | Use IAM, KMS, WAF, and S3 OAC. |
-| Observability | Use CloudWatch, X-Ray, and Grafana Cloud. |
-| Alerting | Receive failure alerts through CloudWatch Alarm and SNS Email Notification. |
-| Audit | Record AWS API activity with CloudTrail. |
-| CI/CD | Separate CI and Deploy workflows in GitHub Actions. |
-| CI/CD security | Remove long-term AWS Access Keys by using GitHub OIDC and an IAM Deploy Role. |
+| Serverless Architecture | Build the architecture around API Gateway, Lambda, DynamoDB, S3, and CloudFront |
+| IaC | Manage major AWS resources using Terraform |
+| Authentication and Authorization | Use Amazon Cognito and API Gateway JWT Authorizer |
+| Cost Management | Implement usage limits, DynamoDB On-demand billing, and AWS Budgets |
+| Security | Use IAM, KMS, WAF, and CloudFront OAC for S3 access |
+| Observability | Use CloudWatch, X-Ray, and Grafana Cloud |
+| Alerting | Receive incident notifications through CloudWatch Alarms and SNS Email Notifications |
+| Auditing | Record AWS API activity using CloudTrail |
+| CI/CD | Separate CI and Deploy workflows in GitHub Actions |
+| CI/CD Security | Eliminate long-term AWS Access Keys using GitHub OIDC and an IAM Deploy Role |
 
 ### 3.3 Portfolio Goals
 
-This project is intended to demonstrate the following skills:
-
-- AWS Serverless architecture design
-- Terraform-based Infrastructure as Code
-- Cognito-based authentication and authorization design
-- Lambda-based backend API implementation
-- DynamoDB data modeling
-- AI API usage limit design
-- Operational design using CloudWatch, CloudTrail, and Grafana
-- Failure alerting with SNS Email Notification
-- CI/CD automation using GitHub Actions
-- Secure AWS deployment authentication using GitHub OIDC
-- Troubleshooting documentation
+* Design AWS Serverless architectures
+* Configure Terraform-based Infrastructure as Code
+* Design Cognito-based authentication and authorization
+* Implement Lambda-based Backend APIs
+* Design DynamoDB data models
+* Design AI API usage limit mechanisms
+* Design operational monitoring using CloudWatch, CloudTrail, and Grafana
+* Configure incident notifications using SNS Email Notifications
+* Automate CI/CD workflows using GitHub Actions
+* Configure secure AWS deployment authentication using GitHub OIDC
+* Develop technical documentation skills through Troubleshooting, Runbook, and Evidence documents
 
 ---
 
-## 4. Target Users and Use Case
+## 4. Target Users and Use Cases
 
 ### 4.1 Target Users
 
-Non-native learners studying Korean.
+Non-native Korean learners who are studying the Korean language.
 
-### 4.2 Basic Use Case
+### 4.2 Basic User Scenario
 
 1. The user signs up or logs in.
-2. The user enters a Korean sentence or a conversation topic.
-3. The frontend calls the API with a Cognito JWT.
+2. The user enters a Korean sentence or conversation topic.
+3. The Frontend sends an API request containing a Cognito JWT.
 4. API Gateway validates the JWT.
-5. Lambda checks the user’s usage limit.
-6. If the request is within the allowed limit, Lambda calls Bedrock.
-7. The AI result and usage data are stored in DynamoDB.
-8. The user checks the result and recent learning history.
+5. Lambda checks the user's usage limits.
+6. If the request is within the allowed limit, Lambda invokes Amazon Bedrock.
+7. AI-generated results and usage data are stored in DynamoDB.
+8. The user reviews the results and recent learning records.
 
 ---
 
 ## 5. Project Scope
 
-### 5.1 Implemented Scope
+### 5.1 Implementation Scope
 
 | Category | Feature |
 |---|---|
@@ -120,97 +112,97 @@ Non-native learners studying Korean.
 | Backend | Profile API |
 | Backend | History API |
 | Backend | Usage API |
-| Infra | API Gateway HTTP API |
-| Infra | Lambda |
-| Infra | DynamoDB |
-| Infra | Cognito |
-| Infra | S3 + CloudFront |
-| Infra | SSM Parameter Store |
-| Infra | KMS |
-| Infra | CloudFront WAF |
-| Infra | CloudTrail |
-| Infra | AWS Budgets |
+| Infrastructure | API Gateway HTTP API |
+| Infrastructure | Lambda |
+| Infrastructure | DynamoDB |
+| Infrastructure | Cognito |
+| Infrastructure | S3 + CloudFront |
+| Infrastructure | SSM Parameter Store |
+| Infrastructure | KMS |
+| Infrastructure | CloudFront WAF |
+| Infrastructure | CloudTrail |
+| Infrastructure | AWS Budgets |
 | CI/CD | GitHub Actions CI |
 | CI/CD | GitHub Actions Deploy |
 | Security | Trivy Scan |
 | Security | GitHub OIDC |
 | Alerting | SNS Email Notification |
-| Observability | CloudWatch Log / Alarm |
+| Observability | CloudWatch Logs / Alarms |
 | Observability | Grafana Cloud IAM Role |
 
 ### 5.2 Future Expansion Scope
 
 | Category | Feature | Description |
 |---|---|---|
-| Observability | Enhanced Grafana dashboards | Visualize API, Lambda, and Bedrock-related metrics. |
-| Observability | CloudWatch Synthetics | Periodically check the health of key APIs. |
-| Alerting | Slack alerts | Extend alerting through AWS Chatbot or Slack Webhook. |
-| Security | Bedrock IAM resource restriction | Limit permissions to the Foundation Model ARN actually used. |
-| Security | AI response schema validation | Validate Bedrock responses at runtime with Zod. |
-| Data | History pagination | Add pagination for learning history queries. |
+| Observability | Enhanced Grafana Dashboards | Visualize API, Lambda, and Bedrock-related metrics |
+| Observability | CloudWatch Synthetics | Periodically verify the availability of major APIs |
+| Alerting | Slack Notifications | Extend incident notifications through AWS Chatbot or Slack Webhooks |
+| Security | Bedrock IAM Resource Restrictions | Restrict permissions to the Foundation Model ARN in use |
+| Security | AI Response Schema Validation | Validate Bedrock responses at runtime using Zod |
+| Data | History Pagination | Implement pagination for learning history retrieval |
 
 ### 5.3 Out of Scope
 
 | Excluded Item | Reason |
 |---|---|
-| Payment feature | Not part of the core portfolio scope. |
-| Admin page | The current priority is user learning features and infrastructure operation design. |
-| Mobile app | The goal is a web-based Serverless portfolio project. |
-| Large-scale commercial traffic handling | The project is based on an initial personal portfolio service. |
+| Payment Features | Not part of the core portfolio scope |
+| Admin Dashboard | User learning features and infrastructure operations are prioritized |
+| Mobile Application | The project focuses on a web-based Serverless portfolio |
+| Large-Scale Commercial Traffic | Designed for an initial personal portfolio service |
 
 ---
 
-## 6. Requirements
+## 6. Requirements Specification
 
 ### 6.1 Functional Requirements
 
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-01 | Users must be able to sign up and log in. | High |
-| FR-02 | Users must be able to enter Korean sentences and receive AI correction results. | High |
-| FR-03 | Users must be able to enter a conversation topic and generate situation-based Korean conversations. | High |
-| FR-04 | Users must be able to check their Korean level through a level test. | Medium |
-| FR-05 | User learning records must be stored per user. | High |
-| FR-06 | Users must be able to view their recent learning history. | Medium |
-| FR-07 | Users must be able to check how many AI feature requests they used today. | Medium |
-| FR-08 | Additional AI requests must be blocked when the daily usage limit is exceeded. | High |
-| FR-09 | Users must be able to view and update their profile settings. | Medium |
+| ID | Requirement |
+|---|---|
+| FR-01 | Users must be able to sign up and log in |
+| FR-02 | Users must be able to enter Korean sentences and receive AI-generated corrections |
+| FR-03 | Users must be able to enter conversation topics and generate situational Korean conversations |
+| FR-04 | Users must be able to assess their Korean proficiency through a level test |
+| FR-05 | Learning records must be stored separately for each user |
+| FR-06 | Users must be able to retrieve their recent learning records |
+| FR-07 | Users must be able to check their daily AI feature usage |
+| FR-08 | Additional AI requests must be blocked when daily usage limits are exceeded |
+| FR-09 | Users must be able to view and update their profile settings |
 
 ### 6.2 Non-Functional Requirements
 
 | Category | Requirement |
 |---|---|
-| Availability | Core features must be reliably accessible at a personal portfolio service level. |
-| Scalability | Lambda and DynamoDB must be able to scale automatically as requests increase. |
-| Security | Only authenticated users must be able to access protected APIs. |
-| Cost | Fixed costs must be minimized when traffic is low. |
-| Operability | Issues must be diagnosable through logs, metrics, alarms, and troubleshooting records. |
-| Deployment | CI and Deploy must be separated in GitHub Actions. |
-| Deployment security | GitHub Actions must assume the IAM Deploy Role through OIDC. |
-| Maintainability | Infrastructure resources must be managed through Terraform modules. |
-| Alerting | Key failure metrics must trigger alerts through CloudWatch Alarm and SNS Email. |
-| Audit | AWS API activity must be traceable through CloudTrail. |
+| Availability | Major application features must remain reliably accessible within the personal portfolio environment |
+| Scalability | Lambda and DynamoDB must support automatic scaling as request volume increases |
+| Security | Only authenticated users must be allowed to access protected APIs |
+| Cost Management | Fixed infrastructure costs must be minimized during periods of low usage |
+| Operability | Incidents must be diagnosable through logs, metrics, alarms, and troubleshooting records |
+| Deployment | CI and Deploy workflows must be separated in GitHub Actions |
+| Deployment Security | GitHub Actions must assume the IAM Deploy Role through OIDC |
+| Maintainability | Infrastructure resources must be managed using Terraform modules |
+| Alerting | Major incident metrics must trigger notifications through CloudWatch Alarms and SNS Email |
+| Auditing | AWS API activity must be recorded using CloudTrail |
 
 ---
 
-## 7. Traffic and Operating Assumptions
+## 7. Traffic and Operational Assumptions
 
-This project is an initial portfolio service and does not assume large-scale commercial traffic.
+This project is an initial portfolio service and is not designed around large-scale commercial traffic.
 
-| Item | Expected Baseline |
+| Item | Expected Criteria |
 |---|---|
-| Initial users | 1–20 users |
-| Daily requests | 50–300 requests |
-| Main API requests | correction, conversation, level-test |
-| AI call limit | Daily per-user limit applied |
-| Data volume | Small-scale data focused on user learning records |
-| Traffic pattern | Short request bursts followed by long idle periods |
+| Initial Users | 1–20 users |
+| Daily Requests | Approximately 50–300 requests |
+| Main API Requests | correction, conversation, level-test |
+| AI Invocation Limits | User-specific daily usage limits |
+| Data Volume | Small-scale data consisting primarily of user learning records |
+| Traffic Characteristics | Short requests followed by extended idle periods |
 
 ---
 
 ## 8. Technology Stack
 
-| Area | Technology |
+| Category | Technology |
 |---|---|
 | Frontend | React, Vite, TypeScript, Tailwind CSS |
 | Backend | Node.js, TypeScript, AWS Lambda |
@@ -224,7 +216,7 @@ This project is an initial portfolio service and does not assume large-scale com
 | Security | IAM, KMS, WAF, Trivy, GitHub OIDC |
 | Monitoring | CloudWatch, X-Ray, Grafana Cloud |
 | Audit | CloudTrail |
-| Cost | AWS Budgets, Usage Limit |
+| Cost | AWS Budgets, Usage Limits |
 | IaC | Terraform |
 | CI/CD | GitHub Actions |
 
@@ -234,45 +226,73 @@ This project is an initial portfolio service and does not assume large-scale com
 
 ### 9.1 Serverless
 
-Because the initial traffic is small and requests are not continuous, a Serverless architecture is more suitable than always-on EC2 or EKS. By using Lambda, API Gateway, DynamoDB, S3, and CloudFront, the project reduces idle costs and lowers server operation overhead.
+Since the initial request volume is low and requests are intermittent, a Serverless architecture is more suitable for this project than continuously running infrastructure such as EC2 or EKS.
+
+Using Lambda, API Gateway, DynamoDB, S3, and CloudFront reduces idle infrastructure costs and minimizes server management overhead.
 
 ### 9.2 S3 + CloudFront
 
-React/Vite builds into static files, so the combination of S3 and CloudFront is appropriate. S3 stores the build artifacts, while CloudFront provides CDN delivery, HTTPS, and caching. S3 is not exposed directly and is accessed only through CloudFront OAC.
+React/Vite applications are built into static files, making S3 and CloudFront a suitable combination for Frontend hosting.
+
+S3 stores static files, while CloudFront provides CDN-based content delivery, HTTPS, and caching.
+
+The S3 bucket is not publicly accessible and is configured to allow CloudFront access through Origin Access Control (OAC).
 
 ### 9.3 API Gateway + Lambda
 
-API Gateway handles authentication, CORS, and routing, while Lambda runs feature-specific business logic. Splitting the backend into feature-specific Lambda functions reduces the blast radius of failures and keeps deployment units small.
+API Gateway handles authentication, CORS, and routing, while Lambda executes feature-specific business logic.
+
+Separating Lambda functions by feature reduces the potential impact of failures and provides smaller deployment units.
 
 ### 9.4 DynamoDB
 
-The main access pattern is user-based. Therefore, Cognito `sub` is used as the userId, and learning records, usage data, and profile data are stored with userId-based partition keys. TTL is applied to UsageLimits so that old usage records are automatically removed.
+The primary data access patterns are user-based.
+
+Therefore, Cognito `sub` is used as the userId, and learning records, usage data, and user profiles are stored using a userId-based Partition Key.
+
+TTL is applied to the UsageLimits table to automatically remove expired usage data.
 
 ### 9.5 Cognito JWT Authorizer
 
-Instead of implementing sign-up and login directly, the project uses Cognito. API Gateway JWT Authorizer validates tokens, and Lambda uses the Cognito `sub` value as the userId.
+Amazon Cognito is used instead of implementing a custom signup and login system.
+
+The API Gateway JWT Authorizer validates the token, and Lambda uses the Cognito `sub` value as the userId.
 
 ### 9.6 SSM Parameter Store
 
-The Bedrock Model ID is managed in SSM Parameter Store instead of being hardcoded in the application code. In the current architecture, Terraform passes the SSM Parameter value to Lambda as an environment variable.
+The Bedrock Model ID is managed through SSM Parameter Store rather than being hardcoded directly in the application source code.
+
+In the current architecture, Terraform passes the SSM Parameter value to Lambda through environment variables.
 
 ### 9.7 GitHub Actions CI/CD
 
-CI and Deploy are separated. CI handles build, type checking, Terraform validation, and Trivy scanning. Deploy is manually triggered and performs Terraform Plan/Apply, S3 upload, and CloudFront invalidation.
+CI and Deploy workflows are separated.
 
-The Deploy Pipeline assumes an AWS IAM Deploy Role through GitHub OIDC. This removes the need to store long-term `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` values in GitHub Repository Secrets. Instead, temporary AWS credentials are issued only during workflow execution.
+The CI Pipeline handles builds, type checking, Terraform validation, and Trivy scans.
+
+The Deploy Pipeline is manually triggered and performs Terraform Plan/Apply, S3 uploads, and CloudFront invalidation.
+
+The Deploy Pipeline assumes an AWS IAM Deploy Role through GitHub OIDC.
+
+This eliminates the need to store long-term `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` values in GitHub Repository Secrets.
+
+Temporary AWS credentials are used only during workflow execution.
 
 ### 9.8 SNS Email Notification
 
-When CloudWatch Alarm detects failure metrics such as Lambda errors or API Gateway 5XX responses, it sends a notification to an SNS Topic. The operator receives the alert through an SNS Email Subscription. Slack alerts are out of the current scope because they require an additional AWS Chatbot or Webhook setup, but they remain a future improvement.
+When CloudWatch Alarms detect operational issues such as Lambda Errors or API Gateway 5XX responses, notifications are sent to an SNS Topic.
+
+The SNS Email Subscription delivers these notifications to the operator's email address.
+
+Slack notifications require additional AWS Chatbot or Webhook configuration and are therefore reserved for future improvements.
 
 ---
 
 ## 10. Architecture Overview
 
-The detailed architecture is maintained in `docs/serverless-design.md`.
+The detailed architecture is maintained in `docs/serverless-design.en.md`.
 
-The summarized structure is as follows.
+### Architecture Summary
 
 ```text
 User
@@ -315,36 +335,36 @@ GitHub Actions → GitHub OIDC → IAM Deploy Role
 
 ### 11.1 LearningRecords
 
-| Column | Type | Key | Description |
+| Attribute | Type | Key | Description |
 |---|---|---|---|
 | userId | string | PK | Cognito sub |
 | recordId | string | SK | createdAt#type#uuid |
 | type | string | - | correction / conversation / level-test |
 | inputText | string | - | User input |
-| outputText | string | - | AI response |
+| outputText | string | - | AI-generated response |
 | createdAt | string | - | ISO datetime |
 
 ### 11.2 UsageLimits
 
-| Column | Type | Key | Description |
+| Attribute | Type | Key | Description |
 |---|---|---|---|
 | userId | string | PK | Cognito sub |
 | usageDate | string | SK | YYYY-MM-DD |
 | correctionCount | number | - | Number of writing correction requests |
 | conversationCount | number | - | Number of conversation generation requests |
 | levelTestCount | number | - | Number of level test requests |
-| totalCount | number | - | Total request count |
-| ttl | number | - | Automatic deletion timestamp |
+| totalCount | number | - | Total number of AI requests |
+| ttl | number | - | Expiration timestamp for automatic deletion |
 
 ### 11.3 UserProfiles
 
-| Column | Type | Key | Description |
+| Attribute | Type | Key | Description |
 |---|---|---|---|
 | userId | string | PK | Cognito sub |
-| currentLevel | string | - | User learning level |
-| explanationLanguage | string | - | Explanation language |
-| conversationTone | string | - | Conversation tone |
-| learningGoal | string | - | Learning goal |
+| currentLevel | string | - | User's current proficiency level |
+| explanationLanguage | string | - | Preferred explanation language |
+| conversationTone | string | - | Preferred conversation tone |
+| learningGoal | string | - | Learning objective |
 
 ---
 
@@ -352,18 +372,18 @@ GitHub Actions → GitHub OIDC → IAM Deploy Role
 
 | Item | Design |
 |---|---|
-| User authentication | Cognito User Pool |
-| API protection | API Gateway JWT Authorizer |
-| User identification | Cognito sub-based userId |
-| Frontend access | S3 Public Access Block + CloudFront OAC |
-| Edge security | CloudFront WAF |
-| Permission management | Lambda IAM Role |
-| Environment variable encryption | Dedicated KMS Key for Lambda |
-| Audit log encryption | Dedicated KMS Key for CloudTrail |
-| Configuration management | SSM Parameter Store |
-| Audit logs | CloudTrail |
-| Security scanning | Trivy |
-| CI/CD authentication | GitHub OIDC + IAM Deploy Role |
+| User Authentication | Cognito User Pool |
+| API Protection | API Gateway JWT Authorizer |
+| User Identification | Cognito sub-based userId |
+| Frontend Access | S3 Public Access Block + CloudFront OAC |
+| Edge Security | CloudFront WAF |
+| Permission Management | Lambda IAM Role |
+| Environment Variable Encryption | Dedicated Lambda KMS Key |
+| Audit Log Encryption | Dedicated CloudTrail KMS Key |
+| Configuration Management | SSM Parameter Store |
+| Audit Logging | CloudTrail |
+| Security Scanning | Trivy |
+| CI/CD Authentication | GitHub OIDC + IAM Deploy Role |
 
 ---
 
@@ -371,15 +391,15 @@ GitHub Actions → GitHub OIDC → IAM Deploy Role
 
 | Item | Strategy |
 |---|---|
-| Compute | Costs occur only per request by using Lambda. |
-| Frontend | Static hosting with S3 + CloudFront. |
-| Database | DynamoDB PAY_PER_REQUEST. |
-| Usage Data | TTL applied to UsageLimits. |
-| AI Cost | Daily per-user usage limit applied. |
-| Logs | CloudWatch Logs Retention configured. |
-| Audit Logs | CloudTrail S3 Lifecycle configured. |
-| Budget | Cost alerts configured with AWS Budgets. |
-| Failure alerts | Receive key failure alerts through CloudWatch Alarm and SNS Email Notification. |
+| Compute | Use Lambda to minimize idle compute costs through request-based execution |
+| Frontend | Use S3 and CloudFront for static Frontend hosting |
+| Database | Use DynamoDB PAY_PER_REQUEST billing mode |
+| Usage Data | Apply TTL to the UsageLimits table |
+| AI Costs | Enforce user-specific daily usage limits |
+| Logs | Configure CloudWatch Logs retention periods |
+| Audit Logs | Configure CloudTrail S3 Lifecycle policies |
+| Budget | Configure cost notifications using AWS Budgets |
+| Incident Notifications | Receive major incident notifications through CloudWatch Alarms and SNS Email Notifications |
 
 ---
 
@@ -387,13 +407,13 @@ GitHub Actions → GitHub OIDC → IAM Deploy Role
 
 | Tool | Purpose |
 |---|---|
-| CloudWatch Logs | Check Lambda / API Gateway logs. |
-| CloudWatch Alarm | Detect Lambda errors, duration issues, and API Gateway 5XX responses. |
-| Amazon SNS | Send email alerts when CloudWatch Alarm enters the alarm state. |
-| X-Ray | Trace Lambda invocation flow. |
-| Grafana Cloud | Visualize CloudWatch metrics and logs. |
-| CloudTrail | Audit AWS API activity. |
-| AWS Budgets | Detect cost overruns. |
+| CloudWatch Logs | Inspect Lambda and API Gateway logs |
+| CloudWatch Alarms | Detect Lambda Errors, Duration, and API Gateway 5XX responses |
+| Amazon SNS | Deliver email notifications when CloudWatch Alarms are triggered |
+| X-Ray | Trace Lambda invocations |
+| Grafana Cloud | Visualize CloudWatch metrics and logs |
+| CloudTrail | Audit AWS API activity |
+| AWS Budgets | Detect budget threshold violations |
 
 ---
 
@@ -401,7 +421,7 @@ GitHub Actions → GitHub OIDC → IAM Deploy Role
 
 ### 15.1 CI Pipeline
 
-| Job | Role |
+| Job | Responsibility |
 |---|---|
 | Backend | Typecheck, Build, Lambda Packaging |
 | Frontend | React/Vite Build |
@@ -410,114 +430,120 @@ GitHub Actions → GitHub OIDC → IAM Deploy Role
 
 ### 15.2 Deploy Pipeline
 
-The Deploy Pipeline runs only through manual execution. GitHub Actions receives a GitHub OIDC Token and assumes the AWS IAM Deploy Role through `AssumeRoleWithWebIdentity`, using temporary credentials. Therefore, long-term AWS Access Keys are not stored in GitHub Secrets.
+The Deploy Pipeline is manually triggered.
+
+GitHub Actions obtains a GitHub OIDC token and assumes the AWS IAM Deploy Role through `AssumeRoleWithWebIdentity` to obtain temporary AWS credentials.
+
+Therefore, long-term AWS Access Keys are not stored in GitHub Secrets.
 
 | Option | Behavior |
 |---|---|
-| plan-only | Runs Terraform Plan only. |
-| apply | Runs Terraform Apply, S3 Upload, and CloudFront Invalidation. |
+| plan-only | Execute Terraform Plan only |
+| apply | Execute Terraform Apply, S3 Upload, and CloudFront Invalidation |
 
 ---
 
-## 16. WBS and Schedule Plan
+## 16. WBS and Project Schedule
 
-| Step | Period | Category | Main Task | Deliverable |
-| -: | --- | -------- | -------------------------------------------- | ---------------------------- |
-| 1 | Week 1 | Planning | Select project topic and define service direction | Project Overview |
-| 2 | Week 1 | Planning | Define problem, goals, and feature scope | project-plan.md |
-| 3 | Week 1 | Design | Design main screen flow and user navigation structure | User Flow / Wireframe |
-| 4 | Week 1 | Design | Model data for learning records and usage limits | DynamoDB Table Design |
-| 5 | Week 1 | Local Development | Implement local backend API structure | Lambda Handler / Service |
-| 6 | Week 1 | Local Development | Separate Bedrock call structure and validate features with mock responses | bedrockClient mock |
-| 7 | Week 2 | Local Development | Implement Repository Layer for DynamoDB access | Repository Layer |
-| 8 | Week 2 | AWS Integration | Integrate actual Bedrock API and validate response structure | Bedrock API call |
-| 9 | Week 2 | AWS Integration | Implement daily usage limit logic per AI feature | UsageLimits |
-| 10 | Week 2 | IaC | Build Terraform-based DynamoDB module | DynamoDB Module |
-| 11 | Week 2 | IaC | Build Terraform-based Lambda module | Lambda Module |
+| Phase | Period | Category | Main Task | Deliverable |
+|---:|---|---|---|---|
+| 1 | Week 1 | Planning | Select the project topic and define the service direction | Project Overview |
+| 2 | Week 1 | Planning | Define the problem, project goals, and functional scope | project-plan.en.md |
+| 3 | Week 1 | Design | Design major page flows and user navigation | User Flow / Wireframe |
+| 4 | Week 1 | Design | Design data models for learning records and usage limits | DynamoDB Table Design |
+| 5 | Week 1 | Local Development | Implement the local Backend API structure | Lambda Handler / Service |
+| 6 | Week 1 | Local Development | Separate Bedrock invocation logic and validate functionality using mock responses | bedrockClient mock |
+| 7 | Week 2 | Local Development | Implement the Repository Layer for DynamoDB access | Repository Layer |
+| 8 | Week 2 | AWS Integration | Integrate the actual Bedrock API and validate the response structure | Bedrock API invocation |
+| 9 | Week 2 | AWS Integration | Implement feature-specific daily AI usage limits | UsageLimits |
+| 10 | Week 2 | IaC | Configure the Terraform-based DynamoDB module | DynamoDB Module |
+| 11 | Week 2 | IaC | Configure the Terraform-based Lambda module | Lambda Module |
 | 12 | Week 2 | IaC | Configure API Gateway HTTP API and routes | API Module |
-| 13 | Week 2 | Auth / Security | Configure Cognito User Pool and App Client | User Pool / App Client |
-| 14 | Week 3 | Auth / Security | Connect API Gateway JWT Authorizer and validate authenticated requests | API authentication structure |
-| 15 | Week 3 | Deployment | Configure static frontend hosting with S3 + CloudFront | Frontend Hosting |
-| 16 | Week 3 | Auth / Security | Configure IAM Roles separating Lambda execution permissions and deployment permissions | IAM Module |
-| 17 | Week 3 | Config Management | Manage Bedrock Model ID separately with SSM Parameter Store | Bedrock Model ID management |
-| 18 | Week 3 | Security | Configure CloudFront WAF and apply baseline protection rules | CloudFront WAF |
-| 19 | Week 3 | Audit | Configure CloudTrail-based AWS API audit logging | Audit Trail |
-| 20 | Week 3 | Cost Management | Configure monthly cost alerts with AWS Budgets | Cost alerts |
-| 21 | Week 3 | Operations | Configure API / Lambda failure detection with CloudWatch Alarm | Operational alarms |
+| 13 | Week 2 | Authentication / Security | Configure Cognito User Pool and App Client | User Pool / App Client |
+| 14 | Week 3 | Authentication / Security | Integrate API Gateway JWT Authorizer and validate authenticated requests | API Authentication Architecture |
+| 15 | Week 3 | Deployment | Configure static Frontend hosting using S3 and CloudFront | Frontend Hosting |
+| 16 | Week 3 | Authentication / Security | Configure separate IAM Roles for Lambda execution and deployment permissions | IAM Module |
+| 17 | Week 3 | Configuration Management | Manage the Bedrock Model ID separately through SSM Parameter Store | Bedrock Model ID Management |
+| 18 | Week 3 | Security | Configure WAF for CloudFront and apply baseline protection rules | CloudFront WAF |
+| 19 | Week 3 | Auditing | Configure CloudTrail-based AWS API activity audit logs | Audit Trail |
+| 20 | Week 3 | Cost Management | Configure monthly cost notifications using AWS Budgets | Cost Notifications |
+| 21 | Week 3 | Operations | Configure API and Lambda incident detection using CloudWatch Alarms | Operational Alarms |
 | 22 | Week 3 | Operations | Integrate Grafana Cloud and verify CloudWatch metric visualization | CloudWatch Metrics Dashboard |
-| 23 | Week 3 | Automation | Configure GitHub Actions CI workflow | serverless-ci.yml |
-| 24 | Week 3 | Automation | Configure GitHub Actions Terraform deployment workflow | serverless-deploy.yml |
-| 25 | Week 3 | Security Automation | Add Trivy-based dependency and IaC security scanning | Security Scan |
-| 26 | Week 3 | CI/CD Security | Apply AWS deployment authentication through GitHub OIDC | OIDC Deploy Role |
+| 23 | Week 3 | Automation | Configure the GitHub Actions CI workflow | serverless-ci.yml |
+| 24 | Week 3 | Automation | Configure the GitHub Actions Terraform deployment workflow | serverless-deploy.yml |
+| 25 | Week 3 | Security Automation | Add Trivy-based dependency and container security scanning stages | Security Scan |
+| 26 | Week 3 | CI/CD Security | Configure secure AWS deployment authentication using GitHub OIDC | OIDC Deploy Role |
 | 27 | Week 4 | Operational Alerting | Configure CloudWatch Alarm notifications through SNS Email | SNS Email Notification |
-| 28 | Week 4 | Documentation | Capture and organize Serverless build and validation results | `evidence.md` |
-| 29 | Week 4 | Documentation | Document errors, causes, fixes, and lessons learned | `troubleshooting.md` |
-| 30 | Week 4 | Documentation | Document operational checks and incident response procedures | `runbook.md` |
-| 31 | Week 4 | Documentation | Document Serverless architecture design intent and components | `serverless-design.md` |
+| 28 | Week 4 | Documentation | Organize Serverless provisioning and validation evidence | `evidence.en.md` |
+| 29 | Week 4 | Documentation | Document encountered issues and resolution processes | `troubleshooting.en.md` |
+| 30 | Week 4 | Documentation | Document incident response and operational verification procedures | `runbook.en.md` |
+| 31 | Week 4 | Documentation | Document Serverless architecture design objectives and components | `serverless-design.en.md` |
 
 ---
 
-## 17. Key Risks and Mitigation Plans
+## 17. Key Risks and Mitigation Strategies
 
-| Risk | Impact | Mitigation Plan |
-| ------------------------ | -------------------- | ------------------------------------------------------ |
-| Increased Bedrock cost | Costs may exceed expectations. | Apply daily per-user usage limits and AWS Budgets. |
-| Cognito authentication errors | Protected APIs may become inaccessible. | Check JWT expiration, token refresh, and Authorizer settings separately. |
-| Missing Lambda environment variables | Runtime errors may occur. | Verify Terraform outputs, Lambda environment variables, and environment schema. |
-| Confusion between API 401 and 429 | Root cause analysis may be delayed. | Separate authentication error messages from usage limit error messages. |
-| CloudFront cache issues | Latest frontend changes may not appear immediately. | Run CloudFront invalidation after deployment. |
-| DynamoDB consistency issue | Usage count and learning record storage may become inconsistent. | Consider DynamoDB TransactWriteItems in future improvements. |
-| GitHub Actions authentication management | OIDC Role permissions may be too broad. | Restrict by Repository / Branch conditions and later reduce permissions to resource level. |
-| Excessive Bedrock IAM permissions | Permission scope is too wide. | Restrict permissions to the Foundation Model ARN in future improvements. |
-| Duplicate CORS configuration | API call policies may become confusing. | Manage CORS primarily at the API Gateway level. |
-| Increased log cost | Operational costs may increase. | Apply CloudWatch Logs Retention and CloudTrail S3 Lifecycle. |
+| Risk | Impact | Mitigation Strategy |
+|---|---|---|
+| Increased Bedrock Invocation Costs | Higher costs than expected | Enforce user-specific daily usage limits and configure AWS Budgets |
+| Cognito Authentication Errors | Protected APIs become inaccessible | Investigate JWT expiration, token refresh, and Authorizer configuration separately |
+| Missing Lambda Environment Variables | Runtime errors | Validate Terraform outputs, Lambda environment variables, and environment variable schemas |
+| Confusion Between HTTP 401 and 429 | Delayed root cause identification | Separate authentication error messages from usage limit error messages |
+| CloudFront Cache Issues | Delayed delivery of updated Frontend content | Perform CloudFront Invalidation after deployment |
+| DynamoDB Data Consistency | Potential inconsistency between usage count updates and learning record storage | Evaluate DynamoDB TransactWriteItems as a future improvement |
+| GitHub Actions Authentication Management | Potentially excessive OIDC Role permissions | Restrict repository and branch conditions and evaluate resource-level least privilege permissions |
+| Excessive Bedrock IAM Permissions | Broader access permissions than required | Restrict permissions to specific Foundation Model ARNs in future improvements |
+| Duplicate CORS Configuration | Inconsistent API access policies | Manage CORS configuration primarily through API Gateway |
+| Increased Logging Costs | Higher operational costs | Configure CloudWatch Logs retention and CloudTrail S3 Lifecycle policies |
 
 ---
 
-## 18. Current Limitations and Improvement Directions
+## 18. Limitations and Future Improvements
 
-The current project is designed for a portfolio-oriented `dev` environment. The following improvements would be required for a more production-like environment.
+The current project is designed as a portfolio-focused `dev` environment.
 
-| Item | Current State | Improvement Direction |
-| ----------- | ----------------------------------- | ------------------------------------------------------------------ |
-| Deployment rollback | Automatic rollback is not implemented. | Add Lambda Version/Alias, previous frontend artifact backup, and smoke-test-based rollback. |
-| GitHub Actions authentication management | OIDC Role permissions may be too broad. | Restrict by Repository / Branch conditions and later migrate to resource-level least privilege. |
-| Bedrock IAM | Bedrock invocation permission scope is broad. | Restrict permissions to the Foundation Model ARN actually used. |
-| AI response validation | Mainly based on TypeScript types. | Add runtime schema validation with Zod. |
-| Data consistency | Usage increment and learning record storage are separated. | Consider DynamoDB TransactWriteItems. |
-| History lookup | Basic query only. | Add pagination. |
-| Alerting | SNS Email alerting is applied. | Consider Slack or AWS Chatbot integration. |
-| Environment separation | Focused on the dev environment. | Consider separating a prod environment. |
-| Grafana | Basic metric visualization has been verified. | Improve dashboards around Bedrock failures, 429 responses, and Lambda Duration. |
+The following improvements would be required to extend the architecture toward a production-ready environment.
+
+| Item | Current Status | Future Improvement |
+|---|---|---|
+| Deployment Rollback | Automated rollback not implemented | Implement Lambda Version/Alias, previous Frontend artifact backups, and smoke test-based rollback |
+| GitHub Actions Authentication Management | Potentially excessive OIDC Role permissions | Restrict repository and branch conditions and implement resource-level least privilege permissions |
+| Bedrock IAM | Broad Bedrock invocation permissions | Restrict access to the Foundation Model ARN in use |
+| AI Response Validation | Primarily TypeScript type-based validation | Implement Zod-based runtime schema validation |
+| Data Consistency | Usage count updates and learning record storage are handled separately | Evaluate DynamoDB TransactWriteItems |
+| History Retrieval | Basic retrieval functionality | Implement pagination |
+| Alerting | SNS Email notifications implemented | Evaluate Slack or AWS Chatbot integration |
+| Environment Separation | Dev-focused environment | Evaluate a separate production environment |
+| Grafana | Basic metric visualization verified | Enhance dashboards to monitor Bedrock failure rates, HTTP 429 responses, and Lambda Duration |
 
 ---
 
 ## 19. Final Deliverables
 
 | Document | Purpose |
-| --------------------------- | -------------------------------------- |
-| `README.md` | Project introduction, technology stack, architecture summary, and run/deploy flow |
-| `docs/serverless/project-plan.md` | Project purpose, problem definition, requirements, schedule, and risks |
-| `docs/serverless/serverless-design.md` | Serverless architecture, request flow, security, cost, and observability design |
-| `docs/serverless/runbook.md` | Operational incident check procedures and recovery steps |
-| `docs/serverless/troubleshooting.md` | Actual issues, causes, resolution process, and lessons learned |
-| `docs/serverless/evidence.md` | EKS build and validation evidence captures |
+|---|---|
+| `README.md` | Introduce the project, technology stack, architecture summary, and execution/deployment workflows |
+| `docs/serverless/project-plan.en.md` | Define project objectives, problem definition, requirements, schedule, and risks |
+| `docs/serverless/serverless-design.en.md` | Document Serverless architecture, request flow, security, cost management, and observability design |
+| `docs/serverless/runbook.en.md` | Document operational verification and recovery procedures for common failure scenarios |
+| `docs/serverless/troubleshooting.en.md` | Document actual issues, root causes, resolution processes, and lessons learned |
+| `docs/serverless/evidence.en.md` | Organize evidence of Serverless infrastructure provisioning and validation |
 
 ---
 
-## 20. Key Differentiators
+## 20. Key Project Differentiators
 
-The key differentiators of the KoreanMate Serverless version are as follows.
+The key differentiators of the KoreanMate Serverless version are:
 
-- It implements daily per-user usage limits for AI features.
-- It separates user data based on Cognito JWT `sub`.
-- It separates DynamoDB tables for learning records, usage limits, and profiles.
-- It codifies major AWS resources with Terraform.
-- It deploys the frontend with S3 + CloudFront + OAC.
-- It protects APIs with API Gateway JWT Authorizer.
-- It includes CloudWatch, X-Ray, CloudTrail, Grafana, Budgets, and SNS Email Notification in the operational design.
-- It separates CI and Deploy workflows in GitHub Actions.
-- It uses GitHub OIDC and an IAM Deploy Role to deploy without long-term AWS Access Keys.
-- It configures CloudWatch Alarm and SNS Email Notification for failure alerts.
-- It includes Trivy security scanning in CI.
-- It documents operational response through Evidence, Runbook, and Troubleshooting documents.
+* Implemented user-specific daily usage limits for AI features
+* Isolated user data based on the Cognito JWT `sub` claim
+* Separated DynamoDB tables for learning records, usage data, and user profiles
+* Managed major AWS resources as code using Terraform
+* Deployed the Frontend using S3, CloudFront, and OAC
+* Configured protected APIs using API Gateway JWT Authorizer
+* Integrated CloudWatch, X-Ray, CloudTrail, Grafana, and AWS Budgets into the operational architecture
+* Separated CI and Deploy workflows in GitHub Actions
+* Configured secure deployment without long-term AWS Access Keys using GitHub OIDC and an IAM Deploy Role
+* Configured incident notifications using CloudWatch Alarms and SNS Email Notifications
+* Integrated Trivy security scanning into the CI Pipeline
+* Documented operational procedures through Evidence, Runbook, and Troubleshooting documents

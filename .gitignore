@@ -25,18 +25,18 @@ docs/eks/presentation-script.*
 docs/serverless/later-plan.*
 
 # ko
-docs/serverless/project-plan.ko.*
-docs/serverless/serverless-design.ko.*
-docs/serverless/runbook.ko.*
-docs/serverless/troubleshooting.ko.*
-docs/overview.ko.*
-docs/serverless/evidence.ko.*
-docs/serverless/eks-design.ko.*
+docs/serverless/project-plan.ko copy.*
+docs/serverless/serverless-design.ko copy.*
+docs/serverless/runbook.ko copy.*
+docs/serverless/troubleshooting.ko copy.*
+docs/overview.ko copy.*
+docs/serverless/evidence.ko copy.*
+docs/serverless/eks-design.ko copy.*
 
-docs/eks/project-plan.ko.*
-docs/eks/serverless-design.ko.*
-docs/eks/runbook.ko.*
-docs/eks/troubleshooting.ko.*
-docs/overview.ko.*
-docs/eks/evidence.ko.*
-docs/eks/eks-design.ko.*
+docs/eks/project-plan.ko copy.*
+docs/eks/serverless-design.ko copy.*
+docs/eks/runbook.ko copy.*
+docs/eks/troubleshooting.ko copy.*
+docs/overview.ko copy.*
+docs/eks/evidence.ko copy.*
+docs/eks/eks-design.ko copy.*

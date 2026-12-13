@@ -1,18 +1,20 @@
 # KoreanMate Serverless - Troubleshooting Notes
 
-> Documentation format: problem → attempted approaches → comparison → lessons learned
+> Documentation Structure: Problem → Troubleshooting Attempts → Comparison → Lessons Learned
+>
+> Environment: AWS Seoul Region `ap-northeast-2`, Serverless `dev` environment, Terraform-based IaC.
 
 ---
 
-# 1. Existing AWS Resources Were Recreated During Terraform Apply in GitHub Actions
+# 1. Existing Resource Recreation During Terraform Apply in GitHub Actions
 
 ## Problem
 
-When I ran the `Serverless Deploy` workflow in GitHub Actions with the `apply` option, Terraform attempted to create new AWS resources instead of recognizing the existing ones.
+When the `Serverless Deploy` workflow was executed with the `apply` option in GitHub Actions, Terraform failed to recognize existing AWS resources and attempted to recreate them.
 
 <img src="./images/troubleshooting/github-actions-apply-failed.png" width="800">
 
-This caused `AlreadyExists`-type errors because resources such as SSM Parameter, DynamoDB tables, S3 buckets, Cognito resources, and WAF had already been created in AWS.
+Terraform attempted to recreate existing resources, including SSM Parameters, DynamoDB tables, S3 buckets, Cognito, and WAF, resulting in `AlreadyExists` errors.
 
 ```text
 ParameterAlreadyExists
@@ -23,25 +25,27 @@ EntityAlreadyExists
 
 <img src="./images/troubleshooting/github-actions-apply-failure-summary.png" width="800">
 
-The root cause was that the GitHub Actions runner did not share the Terraform state file that I had been using locally. The resources existed in AWS, but they were not recorded in the Terraform state used by the GitHub Actions execution environment. As a result, Terraform treated them as new resources to create.
+The root cause was that the GitHub Actions runner could not access the Terraform state used in the local environment.
 
-## Attempted Approaches
+Although the resources already existed in AWS, they were not recorded in the Terraform state available to the GitHub Actions runner. Therefore, Terraform attempted to create them as new resources.
 
-### Attempt 1. Run `terraform apply` directly from GitHub Actions
+## Troubleshooting Attempts
 
-At first, I configured the workflow so that selecting `apply` through `workflow_dispatch` would run Terraform apply from GitHub Actions.
+### Attempt 1. Run `terraform apply` Directly in GitHub Actions
 
-However, the GitHub Actions runner did not have access to the local `terraform.tfstate` file, so Terraform interpreted the existing infrastructure as resources that did not yet exist.
+Initially, the workflow was configured to execute Terraform apply when the `apply` option was selected through `workflow_dispatch`.
 
-### Attempt 2. Temporarily block apply and keep plan-only execution
+However, the GitHub Actions runner did not have access to the local `terraform.tfstate` file, causing Terraform to treat existing infrastructure as new resources.
 
-To prevent duplicate resource creation, I temporarily blocked apply execution and allowed only plan-only runs.
+### Attempt 2. Temporarily Disable Apply and Allow Only Plan-only
 
-This was effective as a temporary safeguard, but it did not solve the underlying CI/CD automation problem.
+To prevent duplicate resource creation, the `apply` option was temporarily disabled, allowing only `plan-only` execution.
 
-### Attempt 3. Configure a Terraform remote backend
+Although this approach prevented further unintended infrastructure changes, it was not a permanent solution for CI/CD deployment automation.
 
-I concluded that the root cause was Terraform state isolation, so I separated `infra/bootstrap`.
+### Attempt 3. Configure a Terraform Remote Backend
+
+After identifying the Terraform state-sharing issue as the root cause, `infra/bootstrap` was separated to manage the remote backend resources.
 
 ```text
 infra/bootstrap
@@ -49,7 +53,7 @@ infra/bootstrap
 → DynamoDB table for Terraform state locking
 ```
 
-After that, I updated the serverless dev environment to use an S3 backend and DynamoDB locking.
+The Serverless dev environment was then configured to use an S3 backend with DynamoDB state locking.
 
 ```text
 backend = S3
@@ -57,47 +61,49 @@ lock    = DynamoDB
 region  = ap-northeast-2
 ```
 
-I did not capture the initial migration screen, so I used the current successful remote backend initialization screen as evidence instead.
+Since a screenshot of the initial state migration was not captured, a screenshot demonstrating successful remote backend initialization was used instead.
 
 <img src="./images/troubleshooting/terraform-remote-backend-init.png" width="800">
 
 ## Comparison
 
-| Approach | Result | Decision |
+| Approach | Result | Assessment |
 |---|---|---|
-| Run apply directly from GitHub Actions | Terraform attempted to recreate existing resources | Failed |
-| Temporarily block apply | Prevented additional damage | Temporary mitigation |
-| S3 remote backend + DynamoDB lock | Local environment and GitHub Actions used the same state | Final solution |
+| Run Terraform apply directly in GitHub Actions | Attempted to recreate existing resources | Failed |
+| Temporarily disable apply | Prevented further unintended changes | Temporary mitigation |
+| S3 remote backend + DynamoDB state locking | Local environment and GitHub Actions access the same Terraform state | Final resolution |
 
-After configuring the remote backend, the `Serverless Deploy` workflow in GitHub Actions completed successfully.
+After configuring the remote backend, the `Serverless Deploy` workflow completed successfully in GitHub Actions.
 
 <img src="./images/troubleshooting/github-actions-deploy-success.png" width="800">
 
 ## Lessons Learned
 
-When connecting Terraform to CI/CD, sharing only the source code is not enough. Terraform state must also be shared through a common backend.
+When integrating Terraform with CI/CD, sharing infrastructure code alone is not sufficient.
+
+Terraform state must also be shared through a common remote backend.
 
 ```text
-Local state only
-→ GitHub Actions cannot recognize existing resources
-→ apply causes AlreadyExists errors
+Local Terraform state only
+→ GitHub Actions does not recognize existing resources
+→ AlreadyExists errors occur during apply
 
-Remote backend configured
+Remote backend configuration
 → Local environment and GitHub Actions use the same state
-→ plan/apply becomes stable
+→ Consistent Terraform plan and apply operations
 ```
 
 ---
 
-# 2. Removed the `dev-user-001` Fallback After Applying Cognito
+# 2. Removing the `dev-user-001` Fallback After Cognito Integration
 
 ## Problem
 
-Even after applying Cognito authentication, some backend code still contained the development user ID fallback `dev-user-001`.
+Even after integrating Cognito authentication, the development user ID `dev-user-001` remained in parts of the Backend source code.
 
 <img src="./images/troubleshooting/dev-user-search-result.png" width="800">
 
-The fallback user ID was found in the following files:
+The development userId fallback was identified in the following files.
 
 ```text
 profile.ts
@@ -105,69 +111,71 @@ historyService.ts
 usageLimitService.ts
 ```
 
-Local usage checks also returned data based on `dev-user-001` instead of the actual Cognito user.
+Local usage verification also showed that usage data was retrieved using `dev-user-001` rather than the actual Cognito user identifier.
 
-In this state, it would be difficult to explain the project as a system that properly isolates user data based on the Cognito `sub` claim.
+In this state, Cognito `sub`-based user data isolation could not be reliably demonstrated.
 
-## Attempted Approaches
+## Troubleshooting Attempts
 
-### Attempt 1. Update only some Lambda handlers to use Cognito sub
+### Attempt 1. Update Only Selected Lambda Functions to Use Cognito sub
 
-I first updated Correction, Conversation, and Level Test so that they used the `sub` claim from the Cognito JWT as the `userId`.
+The Correction, Conversation, and Level Test functions were updated to use the Cognito JWT `sub` claim as the userId.
 
-However, parts of the History, Usage, and Profile flows still used the fallback user ID.
+However, fallback user IDs remained in parts of the History, Usage, and Profile processing flows.
 
-### Attempt 2. Search for `dev-user-001` in the production code path
+### Attempt 2. Search for `dev-user-001` in Application Code
 
-I searched the codebase to check whether the development user ID remained in the production code path.
+The source code was searched to identify remaining development user IDs.
 
 ```bash
 grep -R "dev-user-001" src scripts
 ```
 
-The result confirmed that fallback logic still existed inside `src`.
+The search results confirmed that fallback user IDs remained within the `src` directory.
 
-### Attempt 3. Require userId as an explicit service argument
+### Attempt 3. Make userId a Required Service Function Parameter
 
-Before the fix, some service functions used the default user ID internally.
+Before the modification, service functions used a default userId internally.
 
 ```text
 Before: getUsageSummary()
 After:  getUsageSummary(userId)
 ```
 
-I made the same change for History.
+The History service was updated using the same approach.
 
 ```text
 Before: getLearningHistory()
 After:  getLearningHistory(userId)
 ```
 
-### Attempt 4. Pass Cognito sub from the handler to the service layer
+### Attempt 4. Pass the Cognito sub Claim from the Handler to the Service
 
-I updated the handler to extract the Cognito `sub` claim and pass it to the service layer. If no user ID was available, the handler returned `401 Unauthorized`.
+The Handler was updated to extract the Cognito `sub` claim and pass it to the Service Layer.
+
+If the userId was unavailable, the application was configured to return an HTTP 401 Unauthorized response instead of using a fallback user ID.
 
 ```text
 Cognito JWT sub
-→ handler
-→ service
-→ repository
+→ Handler
+→ Service
+→ Repository
 → DynamoDB
 ```
 
 ## Comparison
 
-| Item | Before | After |
+| Item | Before Resolution | After Resolution |
 |---|---|---|
-| User identification | `dev-user-001` fallback | Cognito JWT `sub` |
-| Authentication failure handling | Could continue with fallback user | Returns 401 Unauthorized |
-| Usage lookup | Fixed development user | Actual logged-in user |
-| History lookup | Fixed development user | Actual logged-in user |
-| Portfolio explanation | Weak evidence for user isolation | Verifiable Cognito-based isolation |
+| User Identification | `dev-user-001` fallback | Cognito JWT `sub` |
+| Authentication Failure Handling | Requests could continue using the fallback user | 401 Unauthorized |
+| Usage Retrieval | Based on a fixed development user | Based on the authenticated user |
+| History Retrieval | Based on a fixed development user | Based on the authenticated user |
+| User Data Isolation | Insufficient evidence of user isolation | Cognito-based user data isolation can be verified |
 
-## Verification Result
+## Verification Results
 
-I verified the actual Cognito `sub` from the access token.
+The actual Cognito `sub` claim was verified using a Cognito Access Token.
 
 ```bash
 aws cognito-idp get-user --access-token "$TOKEN" --region ap-northeast-2
@@ -175,7 +183,7 @@ aws cognito-idp get-user --access-token "$TOKEN" --region ap-northeast-2
 
 <img src="./images/troubleshooting/cognito-get-user-sub.png" width="800">
 
-I checked the `UsageLimits` table using the actual Cognito `sub`.
+UsageLimits data was retrieved using the actual Cognito `sub` value.
 
 ```bash
 aws dynamodb get-item --table-name koreanmate-dev-usage-limits ...
@@ -183,7 +191,7 @@ aws dynamodb get-item --table-name koreanmate-dev-usage-limits ...
 
 <img src="./images/troubleshooting/dynamodb-usage-limits-cognito-sub.png" width="800">
 
-I also confirmed that `LearningRecords` were queried by the actual Cognito `sub`.
+LearningRecords data was also retrieved using the actual Cognito `sub` value.
 
 ```bash
 aws dynamodb query --table-name koreanmate-dev-learning-records ...
@@ -193,126 +201,133 @@ aws dynamodb query --table-name koreanmate-dev-learning-records ...
 
 ## Lessons Learned
 
-Adding authentication and actually isolating data by authenticated user are different problems.
+Implementing authentication and enforcing authentication-based data isolation are separate concerns.
 
-Even if API Gateway validates tokens using a Cognito Authorizer, user isolation is not actually applied if Lambda continues to use a development user ID internally.
+Even if API Gateway validates JWTs through the Cognito JWT Authorizer, user data isolation is not properly enforced if Lambda continues to use a development user ID internally.
 
-The following points should be checked:
+The following items should be verified.
 
 ```text
-1. Does the Lambda handler extract the Cognito sub?
-2. Is userId explicitly passed to the service/repository layers?
-3. Is there any fallback userId left in the production code path?
-4. Is data stored and queried in DynamoDB using the actual Cognito sub?
+1. Does the Lambda Handler extract the Cognito sub claim?
+2. Is the userId explicitly passed to the Service and Repository Layers?
+3. Have all development userId fallbacks been removed from application code?
+4. Is DynamoDB data stored using the actual Cognito sub value?
 ```
 
 ---
 
-# 3. CloudTrail KMS Warning Detected by Trivy IaC Scan
+# 3. CloudTrail KMS Warnings Detected by Trivy IaC Scan
 
 ## Problem
 
-After adding Trivy security scanning to GitHub Actions, HIGH severity warnings were detected for CloudTrail and S3 encryption.
+After integrating Trivy security scanning into GitHub Actions, HIGH severity findings related to CloudTrail and S3 encryption were detected.
 
 ```text
 AWS-0015: CloudTrail does not use a customer managed key
 AWS-0132: Bucket does not encrypt data with a customer managed key
 ```
 
-At first, I thought there was no issue because the S3 buckets already used SSE-S3 encryption.
+Initially, the S3 buckets were considered sufficiently protected because SSE-S3 encryption was already enabled.
 
-However, based on the Trivy rule, CloudTrail log protection required a customer managed KMS key.
+However, the Trivy security checks recommended using a Customer Managed KMS Key to provide additional encryption control for CloudTrail audit logs.
 
-## Attempted Approaches
+## Troubleshooting Attempts
 
-### Attempt 1. Add Trivy IaC scan to CI
+### Attempt 1. Add Trivy IaC Scanning to the CI Pipeline
 
-I first configured CI so that the workflow would fail when HIGH or CRITICAL issues were detected.
+Initially, the CI Pipeline was configured to fail when HIGH or CRITICAL severity findings were detected.
 
-As a result, CloudTrail and S3 bucket encryption issues were reported.
+As a result, security findings related to CloudTrail and S3 bucket encryption were identified.
 
-### Attempt 2. Review applying KMS CMK to every S3 bucket
+### Attempt 2. Evaluate Applying Customer Managed KMS Keys to All S3 Buckets
 
-I initially considered applying KMS Customer Managed Keys to all S3 buckets.
+Applying Customer Managed KMS Keys to all S3 buckets was initially considered.
 
-However, this introduced several concerns.
+However, this approach introduced the following considerations.
 
 ```text
-Increased KMS key cost
-Additional key policy management
-Additional IAM permissions for GitHub Actions
+Increased KMS Key costs
+Additional Key Policy management
+Additional GitHub Actions IAM permissions
 Potential Terraform state backend permission issues
 ```
 
-In particular, changing the Terraform state bucket to use CMK could cause GitHub Actions to lose access to the state unless KMS permissions were configured correctly.
+In particular, applying a Customer Managed KMS Key to the Terraform state bucket could prevent GitHub Actions from accessing the Terraform state if the required KMS permissions were not configured correctly.
 
-### Attempt 3. Apply KMS CMK to CloudTrail first
+### Attempt 3. Prioritize Customer Managed KMS Encryption for CloudTrail
 
-I decided to apply a Customer Managed KMS Key first to the CloudTrail logs bucket because audit logs have the highest security value.
+A Customer Managed KMS Key was applied specifically to the CloudTrail logs bucket, where additional encryption control provided the greatest security value.
 
 ```text
 CloudTrail logs bucket
 → SSE-KMS
 → Customer Managed KMS Key
-→ key rotation enabled
+→ Key rotation enabled
 ```
 
 ## Comparison
 
-| Target | KMS CMK Applied | Decision |
+| Resource | Customer Managed KMS Key | Assessment |
 |---|---|---|
-| CloudTrail logs bucket | Yes | Clear purpose for protecting audit logs |
-| Terraform state bucket | No | Higher permission complexity and CI/CD risk |
-| Frontend S3 bucket | No | Static build files; SSE-S3 remains sufficient |
-| All S3 buckets | Deferred | Lower benefit compared to cost and complexity |
+| CloudTrail logs bucket | Applied | Clear security requirements for audit log protection |
+| Terraform state bucket | Not applied | Additional permission complexity and potential CI/CD access issues |
+| Frontend S3 bucket | Not applied | Primarily contains static build artifacts; SSE-S3 retained |
+| All S3 buckets | Deferred | Limited additional benefit relative to cost and operational complexity |
 
-## Verification Result
+## Verification Results
 
-I checked whether the KMS key was attached to CloudTrail.
+The CloudTrail configuration was inspected to verify that a KMS Key was associated with the trail.
 
 ```bash
-aws cloudtrail describe-trails --trail-name-list koreanmate-dev-cloudtrail --region ap-northeast-2
+aws cloudtrail describe-trails \
+  --trail-name-list koreanmate-dev-cloudtrail \
+  --region ap-northeast-2
 ```
 
 <img src="./images/troubleshooting/cloudtrail-kms-key-id.png" width="800">
 
-I also verified the S3 bucket encryption configuration.
+The S3 bucket encryption configuration was also verified.
 
 ```bash
-aws s3api get-bucket-encryption --bucket koreanmate-dev-cloudtrail-127696278675
+aws s3api get-bucket-encryption \
+  --bucket koreanmate-dev-cloudtrail-127696278675
 ```
 
 <img src="./images/troubleshooting/cloudtrail-bucket-sse-kms.png" width="800">
 
-After that, the Trivy Security Scan completed successfully.
+The Trivy Security Scan subsequently completed successfully.
 
 <img src="./images/troubleshooting/trivy-security-scan-success.png" width="800">
 
 ## Lessons Learned
 
-SSE-S3 and SSE-KMS both provide encryption, but they are different from an operational security perspective.
+Both SSE-S3 and SSE-KMS provide server-side encryption, but they offer different levels of key management and operational security control.
 
 ```text
 SSE-S3
-→ AWS-managed S3 encryption
-→ Simple and low operational cost
+→ Server-side encryption with Amazon S3-managed keys
+→ Simple configuration and lower operational overhead
 
 SSE-KMS with Customer Managed Key
-→ Key policy, rotation, auditability, and access control
-→ Higher level of security control
+→ Key policies, rotation, auditing, and access control
+→ Greater control over encryption key management
 ```
 
-I also learned that not every security scan finding should be fixed blindly. A more realistic approach is to prioritize based on the importance of the target resource, cost, and operational complexity.
+This issue demonstrated the importance of evaluating security findings based on resource sensitivity, security requirements, cost, and operational complexity.
+
+Rather than applying the same security configuration to every resource without considering its purpose, security improvements should be prioritized based on risk.
+
+Any accepted security exceptions should be evaluated and documented.
 
 ---
 
-# 4. CloudWatch Logs Permission Error During Grafana Cloud Integration
+# 4. CloudWatch Logs Permission Issues During Grafana Cloud Integration
 
 ## Problem
 
-When I added a CloudWatch datasource in Grafana Cloud and ran `Save & test`, the Metrics API succeeded, but the Logs API failed.
+After adding the CloudWatch data source in Grafana Cloud and executing `Save & test`, the Metrics API test succeeded, but the Logs API test failed.
 
-I did not capture the original error screen, so I documented the actual error message as text.
+Since a screenshot of the original error was not captured, the actual error message was documented in text format.
 
 ```text
 Successfully queried the CloudWatch metrics API.
@@ -321,13 +336,13 @@ AccessDeniedException:
 is not authorized to perform: logs:DescribeLogGroups
 ```
 
-This happened because Grafana Cloud could successfully assume the AWS IAM Role, but that role did not have permission to read CloudWatch Logs.
+Grafana Cloud successfully assumed the AWS IAM Role, but the assumed Role did not have the required permissions to access CloudWatch Logs.
 
-## Attempted Approaches
+## Troubleshooting Attempts
 
-### Attempt 1. Create a metrics-only IAM Role with minimum permissions
+### Attempt 1. Create a Least-Privilege Role for CloudWatch Metrics
 
-At first, the goal was to build a CloudWatch Metrics dashboard, so I granted only metrics-related permissions.
+Initially, the objective was to configure a CloudWatch Metrics dashboard. Therefore, only Metrics-related permissions were granted.
 
 ```text
 cloudwatch:GetMetricData
@@ -336,13 +351,13 @@ cloudwatch:ListMetrics
 cloudwatch:DescribeAlarms
 ```
 
-With this configuration, the CloudWatch Metrics API test succeeded in Grafana Cloud.
+With this configuration, the CloudWatch Metrics API test succeeded.
 
-However, Grafana's `Save & test` also checked the Logs API, so the test failed due to missing Logs permissions.
+However, the Grafana `Save & test` operation also checked the CloudWatch Logs API, which failed because the required Logs permissions were missing.
 
-### Attempt 2. Add read permissions for CloudWatch Logs
+### Attempt 2. Add CloudWatch Logs Read Permissions
 
-I added read-only CloudWatch Logs permissions so that the Grafana CloudWatch datasource could also query logs.
+Read-only permissions were added to allow the Grafana CloudWatch data source to access CloudWatch Logs.
 
 ```text
 logs:DescribeLogGroups
@@ -353,37 +368,41 @@ logs:GetQueryResults
 logs:GetLogEvents
 ```
 
-After applying the change, I checked the actual IAM Role policy.
+After applying the updated permissions, the IAM Role policy was inspected.
 
 ```bash
-aws iam get-role-policy --role-name koreanmate-dev-grafana-cloudwatch-readonly-role --policy-name koreanmate-dev-grafana-cloudwatch-readonly-policy
+aws iam get-role-policy \
+  --role-name koreanmate-dev-grafana-cloudwatch-readonly-role \
+  --policy-name koreanmate-dev-grafana-cloudwatch-readonly-policy
 ```
 
 <img src="./images/troubleshooting/grafana-iam-policy-logs-read.png" width="800">
 
-I confirmed that `logs:DescribeLogGroups` was included in the policy.
+The IAM Policy was confirmed to include the `logs:DescribeLogGroups` permission.
 
-### Attempt 3. Refresh the page and retest
+### Attempt 3. Refresh the Data Source Page and Retry
 
-Although the IAM policy had already been updated, Grafana continued to show the same error for a while.
+Although the updated permissions were present in the IAM Policy, Grafana continued to display the same error temporarily.
 
-After refreshing the datasource page and running `Save & test` again, the test succeeded.
+After refreshing the data source page and executing `Save & test` again, both API tests succeeded.
 
 <img src="./images/troubleshooting/grafana-save-and-test-success.png" width="800">
 
-Therefore, I concluded that the problem was not with the Terraform code itself, but likely with IAM propagation delay or Grafana Cloud-side session caching.
+The remaining temporary error was suspected to be related to IAM policy propagation delay or Grafana Cloud session caching rather than an incorrect Terraform configuration.
+
+The exact cause of the temporary delay was not independently verified.
 
 ## Comparison
 
-| Attempt | Result | Decision |
+| Attempt | Result | Assessment |
 |---|---|---|
-| Metrics permissions only | Metrics API succeeded, Logs API failed | Dashboard was partially possible, but Save & test failed |
-| Add Logs read permissions | IAM policy reflected the required permissions | Correct direction |
-| Refresh and retest | Metrics and Logs both succeeded | Final solution |
+| Grant Metrics permissions only | Metrics API succeeded, but Logs API failed | Partial dashboard functionality available, but Save & test failed |
+| Add Logs read permissions | Required permissions were reflected in the IAM Policy | Correct resolution approach |
+| Refresh the page and retry | Both Metrics and Logs API tests succeeded | Final resolution |
 
 ## Final Configuration
 
-Grafana Cloud was connected using AssumeRole + External ID instead of storing AWS access keys directly.
+Grafana Cloud was integrated with AWS using AssumeRole and External ID rather than storing long-term AWS Access Keys directly.
 
 <img src="./images/troubleshooting/grafana-cloudwatch-datasource-settings1.png" width="800">
 
@@ -391,10 +410,12 @@ Grafana Cloud was connected using AssumeRole + External ID instead of storing AW
 Grafana Cloud
 → AssumeRole
 → AWS IAM Role
-→ CloudWatch Metrics / Logs read access
+→ CloudWatch Metrics / Logs
 ```
 
-Finally, both the CloudWatch Metrics and Logs API tests succeeded, and I was able to view Lambda and API Gateway metrics in the Grafana dashboard.
+Both CloudWatch Metrics and Logs API tests were successfully completed.
+
+Lambda and API Gateway metrics were subsequently verified in the Grafana Dashboard.
 
 <img src="./images/troubleshooting/grafana-dashboard-overview-1.png" width="800">
 
@@ -402,23 +423,33 @@ Finally, both the CloudWatch Metrics and Logs API tests succeeded, and I was abl
 
 ## Lessons Learned
 
-When integrating an external SaaS with AWS, AssumeRole + External ID is more appropriate than storing long-term access keys.
+When integrating an external SaaS platform with AWS, using AssumeRole with External ID is preferable to relying on long-term AWS Access Keys.
 
-When a permission issue occurs, the following order is useful for troubleshooting:
+This approach provides temporary AWS credentials and helps reduce the risk associated with third-party cross-account access.
+
+When troubleshooting IAM permission issues, the following investigation sequence is useful.
 
 ```text
-1. Did AssumeRole itself succeed?
-2. Did the Metrics API succeed?
-3. Which specific API action failed?
-4. Does the IAM Role policy include that action?
-5. Could IAM propagation delay or SaaS-side session caching be involved?
+1. Verify whether AssumeRole succeeds.
+2. Verify whether the CloudWatch Metrics API succeeds.
+3. Identify the specific AWS API action that failed.
+4. Verify whether the required action exists in the IAM Role policy.
+5. Consider IAM policy propagation delays or SaaS session caching.
 ```
 
-In this case, the Metrics API succeeded, so the trust policy and External ID were likely correct. The remaining issue was Logs permissions and session propagation.
+In this case, the successful Metrics API test indicated that the Trust Policy and External ID configuration were functioning.
+
+The remaining issues were related to missing CloudWatch Logs permissions and the temporary delay in reflecting the updated permissions.
 
 ---
 
 # Summary
 
-During this project, I resolved several operational issues: GitHub Actions apply failures caused by missing Terraform remote state, remaining development user ID fallback after applying Cognito, CloudTrail KMS findings detected by Trivy IaC scanning, and missing CloudWatch Logs permissions during Grafana Cloud integration. These were not just simple bug fixes. They were documented from an operational perspective: state management, authenticated user data isolation, security scan-driven infrastructure improvement, and external observability SaaS integration.
+During the implementation of the KoreanMate Serverless version, the following issues were investigated and resolved.
 
+- GitHub Actions Terraform apply failure caused by the absence of shared remote state
+- Development userId fallback remaining after Cognito integration
+- Missing Customer Managed KMS encryption for CloudTrail detected by Trivy IaC Scan
+- Insufficient CloudWatch Logs permissions during Grafana Cloud integration
+
+These issues were documented not simply as error resolutions, but as operational lessons related to Terraform state management, user data isolation, security scan-driven infrastructure improvements, and external observability SaaS integration.

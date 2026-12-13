@@ -1,15 +1,15 @@
-# KoreanMate Runbook
+# KoreanMate Serverless Runbook
 
-> Purpose: This runbook documents the verification order, root cause analysis approach, temporary mitigation steps, and recovery procedures for common operational issues in the KoreanMate Serverless environment.  
-> Baseline environment: AWS Seoul Region `ap-northeast-2`, `dev` environment, Terraform-based Serverless architecture
+> Purpose: Document diagnostic procedures, root cause analysis, temporary mitigation, and recovery procedures for major incidents that may occur during KoreanMate Serverless operations.
+> Environment: AWS Seoul Region `ap-northeast-2`, `dev` environment, Terraform-based Serverless architecture.
 
 ---
 
 ## 1. Runbook Overview
 
-KoreanMate is a serverless application that hosts a React/Vite frontend on S3 and CloudFront, and runs the backend on API Gateway HTTP API, Lambda, DynamoDB, and Amazon Bedrock.
+KoreanMate is a Serverless application with a React/Vite-based Frontend deployed through S3 and CloudFront, and a Backend built using API Gateway HTTP API, Lambda, DynamoDB, and Amazon Bedrock.
 
-When an incident occurs, the system should be checked in the following order.
+When an operational issue occurs, investigate the following components in order.
 
 ```text
 User Interface
@@ -27,64 +27,66 @@ DynamoDB / Bedrock
 CloudWatch / X-Ray / Grafana / CloudTrail
 ```
 
-The basic incident response principles are as follows.
+### Incident Response Principles
 
 | Principle | Description |
 |---|---|
-| Identify the impact scope | First separate whether the issue is related to the frontend, API, authentication, or backend dependencies. |
-| Check recent changes | Review recent deployments, Terraform apply history, and GitHub Actions runs. |
-| Use logs and metrics | Do not rely on assumptions. Use CloudWatch Logs, API response codes, and Grafana metrics as evidence. |
-| Prioritise temporary recovery | If user access is blocked, restore service first before performing a full root cause analysis. |
-| Record prevention actions | Document the cause, mitigation, and improvements in `troubleshooting.md`. |
+| Impact Assessment | Identify whether the issue originates from the Frontend, API, or authentication layer |
+| Recent Changes | Review recent deployments, Terraform apply operations, and GitHub Actions execution history |
+| Evidence-Based Analysis | Investigate issues using CloudWatch Logs, API response codes, and Grafana metrics rather than assumptions |
+| Service Recovery First | Prioritize restoring service availability before conducting detailed root cause analysis when user access is disrupted |
+| Recurrence Prevention | Document root causes, mitigation steps, and improvements in `troubleshooting.en.md` |
 
 ---
 
-## 2. Main Operational Tools
+## 2. Operational Tools
 
 | Tool | Purpose |
 |---|---|
-| CloudWatch Logs | Review Lambda execution logs |
-| CloudWatch Metrics | Review Lambda and API Gateway metrics |
-| CloudWatch Alarm | Detect error rate, latency, and 5XX issues |
-| X-Ray | Trace Lambda request flows |
-| Grafana Cloud | Visualise CloudWatch metrics |
-| CloudTrail | Review AWS API change history |
-| AWS Budgets | Check cost threshold breaches |
+| CloudWatch Logs | Inspect Lambda execution logs |
+| CloudWatch Metrics | Monitor Lambda and API Gateway metrics |
+| CloudWatch Alarms | Detect error rates, latency, and HTTP 5XX responses |
+| X-Ray | Trace Lambda invocation flows |
+| Grafana Cloud | Visualize CloudWatch metrics |
+| CloudTrail | Review AWS API activity and resource change history |
+| AWS Budgets | Monitor budget threshold violations |
 | GitHub Actions | Review CI/CD execution results |
-| Terraform | Inspect and recover infrastructure state |
+| Terraform | Inspect infrastructure state and perform recovery operations |
 
 ---
 
-## 3. Common Incident Triage Procedure
+## 3. Common Incident Investigation Procedures
 
-When an issue occurs, follow the steps below.
+When an incident occurs, follow the procedures below.
 
-### 3.1 Check the User-facing Symptom
+### 3.1 Identify Symptoms
 
-| Check item | Example |
+| Symptom | Possible Cause |
 |---|---|
-| Site unavailable | CloudFront URL cannot be accessed |
-| Broken UI | Frontend static assets fail to load |
-| API failure | 401, 403, 429, or 500 response |
-| AI response failure | No result returned from correction, conversation, or level-test |
-| Data retrieval failure | history, usage, or profile data cannot be loaded |
+| Service inaccessible | CloudFront URL access failure |
+| Broken user interface | Frontend static file loading failure |
+| API failure | HTTP 401, 403, 429, or 500 responses |
+| AI response failure | No results returned from correction, conversation, or level-test APIs |
+| Data retrieval failure | Failure to retrieve history, usage, or profile data |
 
-### 3.2 Check Recent Changes
+### 3.2 Review Recent Changes
+
+Check recent Git changes:
 
 ```bash
 git log --oneline -5
 ```
 
-Check GitHub Actions run results:
+Review GitHub Actions execution results:
 
 ```text
 GitHub Repository
 → Actions
 → serverless-ci.yml / serverless-deploy.yml
-→ Check the latest failed job
+→ Review recently failed jobs
 ```
 
-Check Terraform drift or pending changes:
+Check Terraform changes:
 
 ```bash
 cd infra/serverless/envs/dev
@@ -102,18 +104,18 @@ aws dynamodb list-tables --region ap-northeast-2
 
 ---
 
-## 4. Frontend Access Issue
+## 4. Frontend Access Issues
 
 ### Symptoms
 
-| Symptom | Possible cause |
+| Symptom | Possible Cause |
 |---|---|
-| CloudFront URL cannot be accessed | CloudFront distribution issue |
-| 403 Access Denied | S3 OAC or bucket policy issue |
-| Old UI is still displayed | CloudFront cache issue |
-| JS/CSS files fail to load | Missing S3 upload or incorrect build output |
+| CloudFront URL inaccessible | CloudFront distribution issue |
+| 403 Access Denied | CloudFront OAC or S3 Bucket Policy issue |
+| Outdated Frontend content remains visible | CloudFront caching issue |
+| JS/CSS loading failure | Missing S3 objects or incorrect build artifacts |
 
-### Verification Steps
+### Investigation Procedure
 
 Check the CloudFront response:
 
@@ -121,21 +123,21 @@ Check the CloudFront response:
 curl -I https://<cloudfront-domain>
 ```
 
-Check S3 build files:
+Check Frontend build artifacts in S3:
 
 ```bash
 aws s3 ls s3://<frontend-bucket-name> --recursive
 ```
 
-Check CloudFront distribution:
+Inspect the CloudFront Distribution:
 
 ```bash
 aws cloudfront get-distribution --id <distribution-id>
 ```
 
-### Response Steps
+### Mitigation
 
-Rebuild the frontend:
+Rebuild the Frontend:
 
 ```bash
 cd apps/frontend
@@ -143,7 +145,7 @@ npm install
 npm run build
 ```
 
-Re-upload to S3:
+Upload the build artifacts to S3 again:
 
 ```bash
 aws s3 sync dist/ s3://<frontend-bucket-name> --delete
@@ -159,39 +161,37 @@ aws cloudfront create-invalidation \
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| CloudFront URL returns 200 | `curl -I` |
-| Latest UI is displayed | Browser refresh |
-| JS/CSS files load correctly | Browser DevTools Network tab |
+| CloudFront URL returns HTTP 200 | `curl -I` |
+| Updated Frontend content is displayed | Refresh the browser |
+| JS/CSS files load successfully | Inspect the Network tab in browser developer tools |
 
 ---
 
 ## 5. API 401 Unauthorized
 
-### Symptom
+### Symptoms
 
-The API returns a 401 Unauthorized response.
+An HTTP 401 Unauthorized response is returned when accessing an API.
 
-### Main Causes
-
-| Cause | Description |
+| Symptom | Possible Cause |
 |---|---|
-| Missing JWT | Authorization header is missing |
-| Expired JWT | Access token has expired |
-| Wrong token type | ID token and access token are confused |
-| Cognito configuration mismatch | issuer, audience, or client id does not match |
-| API Gateway Authorizer issue | JWT Authorizer is not attached correctly |
+| Missing JWT | Authorization Header is missing |
+| Expired JWT | Access Token has expired |
+| Incorrect Token | Incorrect use of ID Token or Access Token |
+| Cognito configuration error | Issuer, audience, or Client ID mismatch |
+| API Gateway Authorizer configuration error | Incorrect or missing JWT Authorizer configuration |
 
-### Verification Steps
+### Investigation Procedure
 
-Check the request header in browser DevTools:
+Inspect the request Header in browser developer tools:
 
 ```text
 Authorization: Bearer <token>
 ```
 
-Check API Gateway Authorizer settings:
+Check API Gateway Authorizer configuration:
 
 ```bash
 aws apigatewayv2 get-authorizers \
@@ -199,7 +199,7 @@ aws apigatewayv2 get-authorizers \
   --region ap-northeast-2
 ```
 
-Check Cognito User Pool Client:
+Check the Cognito User Pool Client:
 
 ```bash
 aws cognito-idp describe-user-pool-client \
@@ -208,39 +208,37 @@ aws cognito-idp describe-user-pool-client \
   --region ap-northeast-2
 ```
 
-### Response Steps
+### Mitigation
 
-1. Confirm that the frontend includes the Authorization header.
-2. If the token has expired, re-login or verify the refresh token flow.
-3. Confirm the issuer and audience values in the API Gateway JWT Authorizer.
-4. Confirm that the Cognito User Pool ID and Client ID match the frontend environment variables.
+1. Verify that the Frontend includes the Authorization Header in API requests.
+2. If the token has expired, log in again or inspect the refresh token handling logic.
+3. Verify the issuer and audience values configured in the API Gateway JWT Authorizer.
+4. Verify that the Cognito User Pool ID and Client ID match the Frontend environment variables.
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| Authenticated API request returns 200 | Call the API after login |
-| Unauthenticated request returns 401 | Call the API after removing the token |
-| Lambda receives Cognito sub | Check CloudWatch Logs |
+| Authenticated API requests return HTTP 200 | Log in and retry the API request |
+| Unauthenticated requests return HTTP 401 | Remove the token and retry the API request |
+| Lambda receives the Cognito `sub` claim | Verify through CloudWatch Logs if the relevant information is logged |
 
 ---
 
 ## 6. API 429 Too Many Requests
 
-### Symptom
+### Symptoms
 
-AI feature requests return a 429 response.
+An HTTP 429 response is returned when requesting an AI feature.
 
-### Types of 429 Responses to Distinguish
-
-| Type | Description |
+| Symptom | Possible Cause |
 |---|---|
-| API Gateway Throttling 429 | Request throttling at the API Gateway layer |
-| Application Usage Limit 429 | Per-user daily AI usage limit |
+| API Gateway Throttling 429 | API Gateway request throttling limit |
+| Application Usage Limit 429 | User-specific daily AI usage limit |
 
-### Verification Steps
+### Investigation Procedure
 
-Check the response body:
+Inspect the response body:
 
 ```json
 {
@@ -248,9 +246,9 @@ Check the response body:
 }
 ```
 
-If the response includes a feature-specific usage limit message like this, it is an application-level 429.
+A feature-specific usage limit message indicates an application-level HTTP 429 response.
 
-Check API Gateway throttle settings:
+Check API Gateway throttling configuration:
 
 ```bash
 aws apigatewayv2 get-stages \
@@ -258,7 +256,7 @@ aws apigatewayv2 get-stages \
   --region ap-northeast-2
 ```
 
-Check DynamoDB UsageLimits:
+Check the DynamoDB UsageLimits table:
 
 ```bash
 aws dynamodb scan \
@@ -266,15 +264,15 @@ aws dynamodb scan \
   --region ap-northeast-2
 ```
 
-### Response Steps
+### Mitigation
 
-For an application usage limit 429:
+For application-level usage limit responses:
 
-1. Treat it as expected behaviour.
-2. Check the count value for the corresponding userId and usageDate in the DynamoDB UsageLimits table.
-3. If needed for testing, delete the test account's usage record or test again on the next day.
+1. Identify the response as expected application behavior.
+2. Check the usage count associated with the corresponding `userId` and `usageDate` in the DynamoDB UsageLimits table.
+3. If required, remove usage data for a designated test account or retry the test on the following day.
 
-Example test data deletion:
+Example of test usage data deletion:
 
 ```bash
 aws dynamodb delete-item \
@@ -283,39 +281,37 @@ aws dynamodb delete-item \
   --region ap-northeast-2
 ```
 
-For an API Gateway throttling 429:
+For API Gateway throttling responses:
 
-1. Check the stage throttle settings.
-2. If there are many abnormal requests, check WAF Rate Limit and CloudWatch Metrics.
-3. If there are many legitimate requests, consider adjusting the throttle limit.
+1. Review the Stage throttling configuration.
+2. If abnormal request volumes are detected, inspect applicable WAF rate-based rules and CloudWatch Metrics.
+3. If legitimate request volumes are high, evaluate whether the throttling limits should be adjusted.
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| Request within limit returns 200 | Reset usage and call the API |
-| Request over limit returns 429 | Repeat the request test |
-| Unnecessary Bedrock calls are blocked | Check CloudWatch Logs |
+| Requests within the allowed usage limit return HTTP 200 | Retry the API after resetting test usage data |
+| Requests exceeding the usage limit return HTTP 429 | Perform repeated API requests |
+| Unnecessary Bedrock invocations are prevented | Inspect CloudWatch Logs |
 
 ---
 
 ## 7. API 500 Internal Server Error
 
-### Symptom
+### Symptoms
 
-The API returns a 500 response.
+An HTTP 500 response is returned when accessing an API.
 
-### Main Causes
-
-| Cause | Description |
+| Symptom | Possible Cause |
 |---|---|
-| Missing Lambda environment variables | Missing table name, model id, or other required config |
-| Insufficient IAM permission | DynamoDB, Bedrock, or X-Ray access failure |
-| Bedrock invocation failure | Model access, region, or request format issue |
-| DynamoDB request failure | Key schema or UpdateExpression issue |
-| Code deployment issue | Incorrect Lambda zip package or handler setting |
+| Missing Lambda environment variables | Missing table names, Model ID, or other required configuration values |
+| Insufficient IAM permissions | Failure to access DynamoDB, Bedrock, or X-Ray |
+| Bedrock invocation failure | Model permissions, Region, or request format issue |
+| DynamoDB request failure | Key Schema or UpdateExpression issue |
+| Code deployment failure | Lambda ZIP package or Handler configuration issue |
 
-### Verification Steps
+### Investigation Procedure
 
 Check Lambda logs:
 
@@ -333,7 +329,7 @@ aws lambda get-function-configuration \
   --region ap-northeast-2
 ```
 
-Check Lambda IAM Role:
+Check the Lambda IAM Role:
 
 ```bash
 aws lambda get-function-configuration \
@@ -357,46 +353,44 @@ Check Grafana Cloud:
 Grafana Cloud
 → CloudWatch Data Source
 → Lambda / API Gateway Dashboard
-→ Check Error, Duration, and 5XX metrics
+→ Review Errors, Duration, and 5XX metrics
 ```
 
-### Response Steps
+### Mitigation
 
-1. Check the error message in CloudWatch Logs.
-2. If an environment variable is missing, check Terraform variables or Lambda module settings.
-3. If the error is AccessDenied, check the Lambda Execution Role policy.
-4. If the error is a Bedrock ValidationException, check the model ID, region, and Bedrock access status.
-5. If the error is a DynamoDB ValidationException, check the key schema and UpdateExpression.
-6. If the issue started after a recent deployment, revert to the last known working commit and redeploy.
+1. Identify the actual error message in CloudWatch Logs.
+2. If environment variables are missing, inspect Terraform variables or Lambda module configuration.
+3. If an IAM AccessDenied error occurs, inspect the Lambda Execution Role Policy.
+4. If a Bedrock ValidationException occurs, verify the Model ID, AWS Region, and model access configuration.
+5. If a DynamoDB ValidationException occurs, verify the Key Schema and UpdateExpression.
+6. If the issue occurred after a recent deployment, revert to the previous stable commit and redeploy.
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| API returns 200 | curl or frontend test |
+| API returns HTTP 200 | curl or Frontend testing |
 | Lambda errors decrease | CloudWatch / Grafana |
-| Data is stored correctly | Query DynamoDB tables |
-| AI result is returned | Test correction / conversation / level-test |
+| Data is stored successfully | Inspect DynamoDB tables |
+| AI-generated results are returned | Test correction, conversation, and level-test features |
 
 ---
 
 ## 8. Bedrock Invocation Failure
 
-### Symptom
+### Symptoms
 
-AI response generation fails, or Lambda logs show a Bedrock-related error.
+AI response generation fails, or Bedrock-related errors occur in Lambda.
 
-### Main Causes
-
-| Cause | Description |
+| Symptom | Possible Cause |
 |---|---|
-| Bedrock Model Access not approved | No permission to use the selected model |
-| Incorrect Model ID | SSM Parameter or environment variable value is wrong |
-| Insufficient IAM permission | `bedrock:InvokeModel` permission is missing |
-| Request format issue | Bedrock API body format does not match the model requirement |
-| Region mismatch | Lambda region and supported model region do not match |
+| Bedrock Model Access unavailable | Required model access or prerequisites are not satisfied |
+| Incorrect Model ID | Incorrect SSM Parameter or environment variable value |
+| Insufficient IAM permissions | Missing `bedrock:InvokeModel` permission |
+| Incorrect Request Format | Bedrock API request body format mismatch |
+| Region mismatch | Model availability does not match the configured AWS Region |
 
-### Verification Steps
+### Investigation Procedure
 
 Check Lambda environment variables:
 
@@ -407,7 +401,7 @@ aws lambda get-function-configuration \
   --region ap-northeast-2
 ```
 
-Check SSM Parameter:
+Check the SSM Parameter:
 
 ```bash
 aws ssm get-parameter \
@@ -415,7 +409,7 @@ aws ssm get-parameter \
   --region ap-northeast-2
 ```
 
-Check IAM Policy:
+Check the IAM Policy:
 
 ```bash
 aws iam get-role-policy \
@@ -423,56 +417,54 @@ aws iam get-role-policy \
   --policy-name <policy-name>
 ```
 
-Check Bedrock errors in CloudWatch Logs:
+Inspect Bedrock-related errors in CloudWatch Logs:
 
 ```bash
 aws logs tail /aws/lambda/<lambda-function-name> \
   --region ap-northeast-2
 ```
 
-### Response Steps
+### Mitigation
 
-1. Check the Bedrock Model Access approval status in the AWS Console.
-2. Confirm that `BEDROCK_MODEL_ID` points to an available model.
-3. Confirm that the Lambda IAM Role has `bedrock:InvokeModel` permission.
-4. Check the request body format in the code.
-5. If the model ID was changed, confirm that Terraform apply updated the Lambda environment variable.
+1. Verify the model availability and applicable access requirements in the Amazon Bedrock Console.
+2. Verify that the `BEDROCK_MODEL_ID` value references an available model.
+3. Verify that the Lambda IAM Role includes the `bedrock:InvokeModel` permission.
+4. Inspect the request body format in the Backend source code.
+5. If the Model ID has changed, run Terraform apply and verify that the Lambda environment variables have been updated.
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| Bedrock invocation succeeds | Call an AI feature API |
-| No Lambda error | CloudWatch Logs |
-| Result is stored in DynamoDB | Query LearningRecords |
+| Bedrock invocation successful | Invoke an AI feature API |
+| No relevant Lambda errors | CloudWatch Logs |
+| Generated results stored in DynamoDB | Inspect the LearningRecords table |
 
 ---
 
-## 9. DynamoDB Save or Query Failure
+## 9. DynamoDB Write or Retrieval Failure
 
-### Symptom
+### Symptoms
 
-The AI result is returned, but the learning record is not saved, or History / Usage lookup fails.
+AI-generated results are returned, but learning records are not stored, or History / Usage retrieval fails.
 
-### Main Causes
-
-| Cause | Description |
+| Symptom | Possible Cause |
 |---|---|
-| Missing table name environment variable | Lambda cannot find the table name |
-| Insufficient IAM permission | Missing DynamoDB PutItem, Query, or UpdateItem permission |
-| Key schema mismatch | PK/SK names do not match the table design |
-| Missing userId | Cognito sub extraction failed |
-| UpdateExpression error | Usage count update logic is incorrect |
+| Missing table name environment variables | Lambda cannot identify the required DynamoDB table |
+| Insufficient IAM permissions | Missing DynamoDB PutItem, Query, or UpdateItem permissions |
+| Key Schema mismatch | Incorrect Partition Key or Sort Key names |
+| Missing userId | Failure to extract the Cognito `sub` claim |
+| UpdateExpression error | Usage count update logic issue |
 
-### Verification Steps
+### Investigation Procedure
 
-Check table list:
+Check the list of DynamoDB tables:
 
 ```bash
 aws dynamodb list-tables --region ap-northeast-2
 ```
 
-Check LearningRecords:
+Inspect LearningRecords:
 
 ```bash
 aws dynamodb scan \
@@ -480,7 +472,7 @@ aws dynamodb scan \
   --region ap-northeast-2
 ```
 
-Check UsageLimits:
+Inspect UsageLimits:
 
 ```bash
 aws dynamodb scan \
@@ -495,52 +487,52 @@ aws logs tail /aws/lambda/<lambda-function-name> \
   --region ap-northeast-2
 ```
 
-### Response Steps
+### Mitigation
 
-1. Check the table names in Lambda environment variables.
-2. Compare Terraform output table names with the actual DynamoDB table names.
-3. Confirm that the Lambda IAM Role has DynamoDB permissions.
-4. Confirm that the query condition matches the PK/SK design.
-5. If a UsageLimits UpdateExpression error occurs, fix the count field update logic.
+1. Verify the table names configured in Lambda environment variables.
+2. Compare the table names in Terraform outputs with the actual DynamoDB table names.
+3. Verify that the Lambda IAM Role includes the required DynamoDB permissions.
+4. Verify that Query conditions match the Partition Key and Sort Key design.
+5. If a UsageLimits UpdateExpression error occurs, correct the usage count update logic.
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| Record is saved after an AI request | LearningRecords scan/query |
+| Learning records stored after AI requests | LearningRecords scan/query |
 | Usage count increases | UsageLimits scan/query |
-| History lookup succeeds | Call `/history` API |
-| Usage lookup succeeds | Call `/usage` API |
+| History retrieval successful | Invoke the `/history` API |
+| Usage retrieval successful | Invoke the `/usage` API |
 
 ---
 
 ## 10. GitHub Actions CI Failure
 
-### Symptom
+### Symptoms
 
-The CI Pipeline fails on a pull request or manual run.
+The CI Pipeline fails during a Pull Request or manual workflow execution.
 
-### Main Causes
-
-| Cause | Description |
+| Symptom | Possible Cause |
 |---|---|
-| TypeScript error | Type check failed |
-| Frontend build failure | Vite build error |
-| Backend build failure | esbuild or tsconfig error |
-| Terraform validate failure | Terraform syntax or provider configuration error |
-| Trivy scan failure | Vulnerability or IaC security warning |
+| TypeScript error | Type checking failure |
+| Frontend build failure | Vite build issue |
+| Backend build failure | esbuild or tsconfig issue |
+| Terraform validate failure | Terraform syntax or Provider configuration issue |
+| Trivy Scan failure | Security vulnerabilities or IaC security findings |
 
-### Verification Steps
+### Investigation Procedure
 
 ```text
 GitHub Repository
 → Actions
 → serverless-ci.yml
 → Select the failed job
-→ Check the failed step logs
+→ Review failed step logs
 ```
 
-Run the same commands locally:
+Reproduce the issue locally using the same commands.
+
+Backend build:
 
 ```bash
 cd apps/backend
@@ -548,11 +540,15 @@ npm install
 npm run build
 ```
 
+Frontend build:
+
 ```bash
 cd apps/frontend
 npm install
 npm run build
 ```
+
+Terraform validation:
 
 ```bash
 cd infra/serverless/envs/dev
@@ -561,51 +557,50 @@ terraform init -backend=false
 terraform validate
 ```
 
-### Response Steps
+### Mitigation
 
-1. Identify the failed job first.
-2. Run the same command locally to reproduce the error.
-3. For TypeScript errors, fix type definitions or optional value handling.
-4. For Terraform errors, check module input/output, provider settings, and missing variables.
-5. For Trivy failures, decide whether to fix the issue or document an exception based on the actual risk and portfolio scope.
+1. Identify the failed CI job.
+2. Reproduce the issue locally using the same commands.
+3. For TypeScript errors, correct type definitions or optional value handling.
+4. For Terraform errors, inspect module inputs and outputs, Provider configuration, and missing variables.
+5. For Trivy failures, assess the actual security risk, resolve the findings, or document the justification for any accepted exceptions.
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| All CI jobs succeed | GitHub Actions |
-| Backend build succeeds | `npm run build` |
-| Frontend build succeeds | `npm run build` |
-| Terraform validate succeeds | `terraform validate` |
+| All CI jobs successful | GitHub Actions |
+| Backend build successful | `npm run build` |
+| Frontend build successful | `npm run build` |
+| Terraform validation successful | `terraform validate` |
 
 ---
 
 ## 11. GitHub Actions Deploy Failure
 
-### Symptom
+### Symptoms
 
-The Deploy Pipeline fails during Terraform apply, Lambda packaging, S3 upload, or CloudFront invalidation.
+One or more stages fail during the Deploy Pipeline, including Terraform apply, Lambda packaging, S3 upload, or CloudFront invalidation.
 
-### Main Causes
-
-| Cause | Description |
+| Symptom | Possible Cause |
 |---|---|
-| Missing GitHub Secrets | Missing AWS credentials, API URL, or Cognito values |
-| Missing Lambda package | Zip package generation failed |
-| Terraform apply failure | AWS resource conflict or insufficient permission |
-| S3 upload failure | Incorrect bucket name or insufficient permission |
-| CloudFront invalidation failure | Incorrect distribution ID or invalid path format |
+| Missing GitHub Secrets or configuration values | Missing deployment configuration, API URL, or Cognito values |
+| AWS authentication failure | GitHub OIDC or IAM Deploy Role configuration issue |
+| Missing Lambda package | ZIP package generation failure |
+| Terraform apply failure | AWS resource conflicts or insufficient permissions |
+| S3 upload failure | Incorrect Bucket name or insufficient permissions |
+| CloudFront invalidation failure | Incorrect Distribution ID or invalid path format |
 
-### Verification Steps
+### Investigation Procedure
 
 ```text
 GitHub Repository
 → Actions
 → serverless-deploy.yml
-→ Check the failed step logs
+→ Review failed step logs
 ```
 
-Check GitHub Secrets:
+Check GitHub Secrets and variables:
 
 ```text
 GitHub Repository
@@ -621,21 +616,22 @@ cd infra/serverless/envs/dev
 terraform plan
 ```
 
-Check CloudFront distribution:
+Check CloudFront Distributions:
 
 ```bash
 aws cloudfront list-distributions
 ```
 
-### Response Steps
+### Mitigation
 
-1. Separate the cause based on the failed step.
-2. Check whether any GitHub Secrets are missing.
-3. Confirm that Lambda zip packaging succeeds.
-4. If Terraform apply fails, identify whether the error is caused by resource conflict or permission issues.
-5. CloudFront invalidation paths must start with `/`.
+1. Identify the root cause based on the failed workflow step.
+2. Verify that the required GitHub Secrets and configuration variables are available.
+3. For AWS authentication failures, inspect the GitHub OIDC configuration, IAM Deploy Role Trust Policy, and workflow permissions.
+4. Verify that the Lambda ZIP package is generated successfully.
+5. If Terraform apply fails, inspect the error message for resource conflicts, state issues, or insufficient IAM permissions.
+6. Verify that CloudFront invalidation paths begin with `/`.
 
-Correct invalidation example:
+Example of a valid CloudFront invalidation command:
 
 ```bash
 aws cloudfront create-invalidation \
@@ -645,32 +641,30 @@ aws cloudfront create-invalidation \
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| Deploy Pipeline succeeds | GitHub Actions |
-| API responds correctly | curl or frontend test |
-| Latest frontend is reflected | CloudFront URL |
-| Latest Lambda code is applied | CloudWatch Logs or test response |
+| Deploy Pipeline successful | GitHub Actions |
+| API responds successfully | curl or Frontend testing |
+| Updated Frontend content is displayed | Access the CloudFront URL |
+| Updated Lambda code is deployed | CloudWatch Logs or API test responses |
 
 ---
 
-## 12. Cost Increase Response
+## 12. Cost Increase Management
 
-### Symptom
+### Symptoms
 
-AWS cost increases faster than expected.
+AWS costs increase more rapidly than expected.
 
-### Main Causes
-
-| Cause | Description |
+| Symptom | Possible Cause |
 |---|---|
-| Increased Bedrock calls | Excessive AI requests |
-| Increased CloudWatch Logs | Excessive log output |
+| Increased Bedrock invocations | Excessive AI requests |
+| Increased CloudWatch Logs | Excessive log generation |
 | Increased CloudTrail S3 storage | Accumulated audit logs |
-| Increased DynamoDB requests | Repeated tests or infinite calls |
-| Increased CloudFront requests | Abnormal access or cache miss |
+| Increased DynamoDB requests | Repeated testing or uncontrolled API requests |
+| Increased CloudFront requests | Abnormal traffic or cache misses |
 
-### Verification Steps
+### Investigation Procedure
 
 Check AWS Budgets:
 
@@ -680,25 +674,25 @@ AWS Console
 → Budgets
 ```
 
-Check Cost Explorer:
+Review AWS Cost Explorer:
 
 ```text
 AWS Console
 → Billing and Cost Management
 → Cost Explorer
-→ Check cost by service
+→ Review costs by AWS service
 ```
 
-Check CloudWatch Logs storage:
+Check CloudWatch Logs storage usage:
 
 ```text
 CloudWatch
 → Logs
 → Log groups
-→ Check stored bytes
+→ Review Stored bytes
 ```
 
-Check UsageLimits data:
+Inspect UsageLimits data:
 
 ```bash
 aws dynamodb scan \
@@ -706,30 +700,30 @@ aws dynamodb scan \
   --region ap-northeast-2
 ```
 
-### Response Steps
+### Mitigation
 
-1. Identify the service driving the cost increase in Cost Explorer.
-2. If the cost is from Bedrock, check whether per-user usage limits are working correctly.
-3. If the cost is from CloudWatch Logs, reduce log retention and log volume.
-4. For CloudTrail logs, check the S3 Lifecycle policy.
-5. If there are many abnormal requests, check WAF Rate Limit.
+1. Identify the AWS service responsible for the cost increase using Cost Explorer.
+2. If Bedrock costs increase, verify that user-specific daily usage limits operate correctly.
+3. If CloudWatch Logs costs increase, reduce unnecessary log generation and review log retention periods.
+4. For CloudTrail logs, review S3 Lifecycle configuration.
+5. If abnormal request volumes are detected, inspect applicable WAF rate-based rules.
 
 ### Recovery Criteria
 
-| Criteria | How to verify |
+| Criteria | Verification Method |
 |---|---|
-| Cost-driving service is identified | Cost Explorer |
-| Bedrock call limit works correctly | UsageLimits |
-| Log retention is applied | CloudWatch Log Group |
-| Budget alert works | AWS Budgets |
+| AWS service responsible for increased costs identified | Cost Explorer |
+| Bedrock invocation limits operate correctly | Inspect UsageLimits |
+| Log retention policies applied | CloudWatch Log Groups |
+| Budget notifications operate correctly | AWS Budgets |
 
 ---
 
-## 13. CloudWatch / Grafana Verification Criteria
+## 13. CloudWatch / Grafana Monitoring Criteria
 
-### Metrics to Check in CloudWatch
+### CloudWatch Metrics
 
-| Resource | Main metrics |
+| Resource | Key Metrics |
 |---|---|
 | Lambda | Invocations, Errors, Duration, Throttles |
 | API Gateway | Count, 4XX, 5XX, Latency |
@@ -737,74 +731,74 @@ aws dynamodb scan \
 | CloudFront | Requests, 4xxErrorRate, 5xxErrorRate |
 | WAF | BlockedRequests, AllowedRequests |
 
-### Metrics to Check in Grafana
+### Grafana Monitoring Metrics
 
-| Dashboard area | What to check |
+| Dashboard Category | Monitoring Items |
 |---|---|
 | API Gateway | Request count, 4XX, 5XX, Latency |
-| Lambda | Invocation count, error count, duration |
-| DynamoDB | Read/write requests and throttling |
-| CloudFront | Request count and error rate |
-| Cost-related | Budgets or cost alerts should be confirmed in the AWS Console |
+| Lambda | Invocation count, Error count, Execution duration |
+| DynamoDB | Read/write requests and throttling status |
+| CloudFront | Request count and Error rates |
+| Cost Management | Verify AWS Budgets and cost notifications through the AWS Console |
 
-Grafana Cloud is connected to CloudWatch Data Source. When API requests are executed, metric collection can be verified by checking changes in the dashboard graphs.
+Grafana Cloud is integrated with the CloudWatch Data Source.
+
+Metric collection can be verified by executing API requests and observing corresponding changes in Grafana Dashboard graphs.
 
 ---
 
-## 14. Incident Record Template
+## 14. Incident Documentation Template
 
-When an issue occurs, record it in `docs/troubleshooting.md` using the following format.
+When an incident occurs, document the issue in `docs/serverless/troubleshooting.en.md` using the following format.
 
-```md
+```text
 ## Issue Title
 
-### Symptom
-- Describe which feature was affected
+### Symptoms
+- Describe the affected feature and observed symptoms.
 
-### Cause
-- Describe the root cause based on logs and metrics
+### Root Cause
+- Document the identified root cause based on logs and metrics.
 
 ### Resolution
-- Describe the actual action taken
+- Document the mitigation and recovery actions performed.
 
-### Result
-- Describe whether the issue was recovered and how it was verified
+### Results
+- Document the recovery status and verification methods.
 
 ### Lessons Learned
-- Describe improvements to prevent recurrence
+- Identify improvements required to prevent recurrence.
 ```
 
 ---
 
 ## 15. Emergency Recovery Checklist
 
-When an incident occurs, quickly check at least the following items.
-
-```text
-[ ] Check whether the CloudFront URL is accessible
-[ ] Call the API Gateway URL directly
-[ ] Check whether the Authorization header is included after login
-[ ] Check Lambda errors in CloudWatch Logs
-[ ] Check API/Lambda metrics in Grafana
-[ ] Check whether data is stored in DynamoDB
-[ ] Check whether Bedrock invocation errors exist
-[ ] Check recent GitHub Actions deploy failures
-[ ] Check recent Terraform apply changes
-[ ] Check abnormal cost increase
-```
+- [ ] Verify that the CloudFront URL is accessible
+- [ ] Test the API Gateway URL directly
+- [ ] Verify that the Authorization Header is included after login
+- [ ] Check Lambda errors in CloudWatch Logs
+- [ ] Review API Gateway and Lambda metrics in Grafana
+- [ ] Verify that data is stored in DynamoDB tables
+- [ ] Check for Bedrock invocation errors
+- [ ] Check for recent GitHub Actions deployment failures
+- [ ] Review recent Terraform apply changes
+- [ ] Check for unexpected AWS cost increases
 
 ---
 
-## 16. Planned Operational Improvements
+## 16. Future Operational Improvements
 
-This runbook currently targets the `dev` environment. The following improvements are planned to raise the operational level.
+The current Runbook is designed for operational incident response in the `dev` environment.
+
+The following improvements are planned to enhance operational capabilities.
 
 | Improvement | Description |
 |---|---|
-| SNS / Slack alerts | Send immediate notifications when CloudWatch Alarms occur |
-| Grafana Dashboard enhancement | Build dashboards focused on Lambda, API Gateway, Bedrock, and 429 responses |
-| GitHub OIDC | Remove long-term AWS Access Keys from GitHub Actions |
-| Bedrock IAM restriction | Reduce permission scope to Foundation Model ARN level |
-| DynamoDB Transaction | Improve consistency between usage count updates and learning record writes |
-| History Pagination | Improve learning history query performance |
-| prod environment separation | Separate dev and prod infrastructure |
+| Slack Notifications | Extend the existing SNS Email notification configuration with Slack integration |
+| Enhanced Grafana Dashboards | Build dashboards focused on Lambda, API Gateway, Bedrock, and HTTP 429 responses |
+| GitHub OIDC Security | Refine the existing GitHub OIDC configuration and apply more granular least-privilege permissions to the IAM Deploy Role |
+| Bedrock IAM Restrictions | Restrict permissions to specific Foundation Model ARNs |
+| DynamoDB Transactions | Improve consistency between usage count updates and learning record storage |
+| History Pagination | Improve learning history retrieval efficiency through pagination |
+| Production Environment Separation | Establish separate dev and prod infrastructure environments |

@@ -1,17 +1,19 @@
 # KoreanMate EKS Runbook
 
-> Purpose: This runbook defines the investigation order, root cause analysis approach, temporary mitigation steps, and recovery procedures for common operational issues in the KoreanMate EKS version.  
-> Target environment: AWS Seoul Region `ap-northeast-2`, EKS `dev` environment, Terraform-based Kubernetes architecture
+> Purpose: Document diagnostic procedures, root cause analysis, temporary mitigation, and recovery procedures for major incidents that may occur during KoreanMate EKS operations.
+> Environment: AWS Seoul Region `ap-northeast-2`, EKS `dev` environment, Terraform-based Kubernetes infrastructure.
 
 ---
 
 ## 1. Runbook Overview
 
-The KoreanMate EKS version is not a replacement for the Serverless version. It is an extension designed to validate Kubernetes operational capability.
+The KoreanMate EKS version is not a replacement for the Serverless version, but an extension designed to validate Kubernetes operational capabilities.
 
-The backend application is built as a Docker image, stored in Amazon ECR, and deployed as a Backend Pod inside the EKS Cluster. External requests are routed through the ALB Ingress created by AWS Load Balancer Controller, then forwarded to the Kubernetes Service and Backend Pod.
+The Backend application is built as a Docker image, stored in Amazon ECR, and deployed as a Backend Pod within the EKS Cluster.
 
-When an operational issue occurs, check the system in the following order.
+External requests are handled by the ALB provisioned by AWS Load Balancer Controller, based on Kubernetes Ingress and Service configurations.
+
+When an operational issue occurs, investigate the following components in order.
 
 ```text
 User / API Client
@@ -29,53 +31,53 @@ DynamoDB / SSM Parameter Store / Bedrock
 Prometheus / Grafana / Argo CD
 ```
 
-The basic incident response principles are as follows.
+### Incident Response Principles
 
 | Principle | Description |
 |---|---|
-| Identify the impact scope | First determine whether the issue is related to ALB, Kubernetes Service, or the Backend Pod. |
-| Check recent changes | Review recent GitHub Actions runs, Docker image pushes, Argo CD syncs, and Terraform applies. |
-| Check Kubernetes status first | Start with `kubectl get`, then `kubectl describe`, then `kubectl logs`. |
-| Use logs and events as evidence | Avoid assumptions. Use Pod logs, Kubernetes Events, Argo CD status, and Prometheus/Grafana metrics. |
-| Consider cost management | EKS continuously generates cost, so scale down the NodeGroup or destroy the environment after validation. |
-| Record prevention notes | Document the cause, fix, and lessons learned in `troubleshooting.md`. |
+| Impact Assessment | Identify whether the issue originates from the ALB, Kubernetes Service, or Backend Pod |
+| Recent Changes | Review recent GitHub Actions executions, Docker image pushes, Argo CD synchronization, and Terraform apply history |
+| Kubernetes Status First | Check Kubernetes resources using `kubectl get`, `kubectl describe`, and `kubectl logs` |
+| Evidence-Based Analysis | Investigate issues using Pod logs, Events, Argo CD status, and Prometheus/Grafana metrics rather than assumptions |
+| Cost Management | Scale down the NodeGroup or destroy EKS resources after validation to prevent ongoing costs |
+| Recurrence Prevention | Document root causes, resolution processes, and lessons learned in `troubleshooting.en.md` |
 
 ---
 
-## 2. Main Operational Tools
+## 2. Operational Tools
 
 | Tool | Purpose |
 |---|---|
-| kubectl | Check EKS Cluster, Pod, Service, and Ingress status |
+| kubectl | Inspect EKS Cluster, Pod, Service, and Ingress status |
 | Terraform | Manage EKS, VPC, NodeGroup, IAM, and IRSA resources |
-| GitHub Actions | Build backend Docker image, run Trivy scan, and push to ECR |
-| Amazon ECR | Store the backend Docker image |
-| AWS Load Balancer Controller | Create an ALB from Kubernetes Ingress resources |
-| Argo CD | Synchronise Kubernetes manifests using GitOps |
+| GitHub Actions | Automate Backend Docker image builds, Trivy scans, and ECR pushes |
+| Amazon ECR | Store Backend Docker images |
+| AWS Load Balancer Controller | Provision ALBs based on Kubernetes Ingress resources |
+| Argo CD | Synchronize Kubernetes manifests using GitOps |
 | Prometheus | Collect Kubernetes metrics |
-| Grafana | Visualise cluster, namespace, and pod metrics |
-| AWS IAM / IRSA | Control AWS access at the Pod level |
+| Grafana | Visualize Cluster, Namespace, and Pod metrics |
+| AWS IAM / IRSA | Control Pod-level AWS permissions |
 | AWS CLI | Inspect AWS resources such as EKS, IAM, ECR, and ALB |
 
 ---
 
-## 3. Common Incident Investigation Procedure
+## 3. Common Incident Investigation Procedures
 
-When an issue occurs, follow the order below.
+When an incident occurs, follow the procedures below.
 
-### 3.1 Check the User Symptom
+### 3.1 Identify User-Reported Symptoms
 
 | Symptom | Possible Cause |
 |---|---|
-| ALB address is not reachable | Ingress, ALB, or controller issue |
-| `/health` fails | Backend Pod, Service, or Ingress issue |
-| API returns 500 | Backend code, environment variable, AWS permission, or Bedrock issue |
-| Pod is Pending | Insufficient node resources or Pod capacity |
-| Pod is CrashLoopBackOff | Missing environment variable or application startup failure |
-| Argo CD is OutOfSync | Git manifest and cluster state do not match |
-| Grafana metrics are missing | Prometheus target, ServiceMonitor, or Pod metrics issue |
+| ALB address inaccessible | Ingress, ALB, or Controller issue |
+| `/health` failure | Backend Pod, Service, or Ingress issue |
+| API HTTP 500 | Backend code, environment variables, AWS permissions, or Bedrock invocation issue |
+| Pod Pending | Insufficient Node resources or Pod capacity |
+| Pod CrashLoopBackOff | Missing environment variables or application startup failure |
+| Argo CD OutOfSync | Inconsistency between Git manifests and Cluster state |
+| Grafana metrics unavailable | Prometheus targets, ServiceMonitor, or Pod metrics issue |
 
-### 3.2 Check Recent Changes
+### 3.2 Review Recent Changes
 
 Check recent Git changes:
 
@@ -83,24 +85,24 @@ Check recent Git changes:
 git log --oneline -5
 ```
 
-Check GitHub Actions:
+Review GitHub Actions:
 
 ```text
 GitHub Repository
 → Actions
 → EKS Backend Image Build
-→ Check the latest failed job
+→ Review recently failed jobs
 ```
 
-Check Argo CD sync status:
+Check Argo CD synchronization status:
 
 ```text
 Argo CD UI
 → koreanmate-backend
-→ Check Sync Status / Health Status
+→ Review Sync Status / Health Status
 ```
 
-Check Terraform drift or pending changes:
+Check Terraform changes:
 
 ```bash
 cd infra/eks/envs/dev
@@ -128,12 +130,12 @@ kubectl get pods -A
 
 | Symptom | Possible Cause |
 |---|---|
-| Node is not Ready | NodeGroup issue or kubelet issue |
-| Pod is Pending | Insufficient CPU, memory, or Pod capacity |
-| Argo CD / Monitoring Pods do not start | Pod count limit on small nodes such as `t3.small` |
-| Node count is different from expected | Terraform NodeGroup setting mismatch |
+| Node is not Ready | NodeGroup or kubelet issue |
+| Pod remains Pending | Insufficient CPU, memory, or Pod capacity |
+| Argo CD / Monitoring Pods fail to start | Pod capacity limitations of t3.small instances |
+| Unexpected Node count | Terraform NodeGroup configuration mismatch |
 
-### Investigation Steps
+### Investigation Procedure
 
 Check Node status:
 
@@ -141,13 +143,13 @@ Check Node status:
 kubectl get nodes
 ```
 
-Check Node details:
+Inspect Node details:
 
 ```bash
 kubectl describe nodes
 ```
 
-Important fields to check:
+Key items to inspect:
 
 ```text
 Ready
@@ -158,18 +160,18 @@ Allocatable pods
 Non-terminated Pods
 ```
 
-Check Terraform NodeGroup settings:
+Check Terraform NodeGroup configuration:
 
 ```bash
 cd infra/eks/envs/dev
 terraform plan
 ```
 
-### Response
+### Mitigation
 
-If the issue is caused by insufficient Pod capacity, temporarily scale the NodeGroup.
+If Pod capacity is insufficient, temporarily scale up the NodeGroup.
 
-Example for Argo CD validation:
+Example: Argo CD validation
 
 ```hcl
 node_desired_size = 2
@@ -177,7 +179,7 @@ node_min_size     = 1
 node_max_size     = 2
 ```
 
-Example for Prometheus / Grafana validation:
+Example: Prometheus / Grafana validation
 
 ```hcl
 node_desired_size = 3
@@ -185,7 +187,7 @@ node_min_size     = 1
 node_max_size     = 3
 ```
 
-Apply the change:
+Apply the configuration:
 
 ```bash
 cd infra/eks/envs/dev
@@ -195,12 +197,12 @@ terraform apply
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
-| Node is Ready | `kubectl get nodes` |
-| Pending Pods decrease | `kubectl get pods -A` |
-| Argo CD is healthy | `kubectl get pods -n argocd` |
-| Monitoring stack is healthy | `kubectl get pods -n monitoring` |
+| Nodes Ready | `kubectl get nodes` |
+| Pending Pods reduced | `kubectl get pods -A` |
+| Argo CD operational | `kubectl get pods -n argocd` |
+| Monitoring Stack operational | `kubectl get pods -n monitoring` |
 
 ---
 
@@ -210,13 +212,13 @@ terraform apply
 
 | Symptom | Possible Cause |
 |---|---|
-| Pod is CrashLoopBackOff | Missing environment variable or application startup failure |
-| Pod is ImagePullBackOff | Wrong ECR image tag or ECR permission issue |
-| Pod is Pending | Insufficient node resources or Pod capacity |
-| ZodError appears in logs | Required environment variable is missing |
-| AWS call fails | IRSA permission issue |
+| Pod CrashLoopBackOff | Missing environment variables or application startup failure |
+| Pod ImagePullBackOff | Incorrect ECR image tag or ECR permission issue |
+| Pod Pending | Insufficient Node resources or Pod capacity |
+| ZodError in logs | Missing required environment variables |
+| AWS API invocation failure | IRSA permission issue |
 
-### Investigation Steps
+### Investigation Procedure
 
 Check Backend Pod status:
 
@@ -224,7 +226,7 @@ Check Backend Pod status:
 kubectl get pods -n koreanmate
 ```
 
-Check Pod details:
+Inspect Pod details:
 
 ```bash
 kubectl describe pod -n koreanmate <backend-pod-name>
@@ -236,7 +238,7 @@ Check Backend logs:
 kubectl logs -n koreanmate deployment/backend
 ```
 
-Check only recent logs:
+Check recent logs:
 
 ```bash
 kubectl logs -n koreanmate deployment/backend --tail=100
@@ -248,11 +250,11 @@ Check Deployment environment variables:
 kubectl describe deployment backend -n koreanmate
 ```
 
-### Response
+### Mitigation
 
-If an environment variable is missing, check the `env` section in `deploy/k8s/backend/deployment.yaml`.
+If environment variables are missing, inspect the `env` configuration in `deploy/k8s/backend/deployment.yaml`.
 
-Required environment variables include:
+Examples of required environment variables:
 
 ```text
 NODE_ENV
@@ -265,14 +267,14 @@ USER_PROFILES_TABLE_NAME
 BEDROCK_MODEL_ID_PARAMETER_NAME
 ```
 
-Apply the manifest after modification:
+Reapply the corrected manifests:
 
 ```bash
 kubectl apply -f deploy/k8s/backend/
 kubectl rollout status deployment/backend -n koreanmate
 ```
 
-Restart the Deployment if needed:
+Restart the Deployment if required:
 
 ```bash
 kubectl rollout restart deployment/backend -n koreanmate
@@ -280,72 +282,72 @@ kubectl rollout restart deployment/backend -n koreanmate
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
-| Backend Pod is Running | `kubectl get pods -n koreanmate` |
-| Server startup log is visible | `kubectl logs` |
-| Service health check succeeds | `curl http://localhost:8081/health` |
-| ALB health check succeeds | `curl http://<ALB_DNS_NAME>/health` |
+| Backend Pod Running | `kubectl get pods -n koreanmate` |
+| Server startup confirmed in logs | `kubectl logs` |
+| Service health check successful | `curl http://localhost:8081/health` |
+| ALB health check successful | `curl http://<ALB_DNS_NAME>/health` |
 
 ---
 
-## 6. Backend Service / Internal Network Issues
+## 6. Backend Service / Internal Connectivity Issues
 
 ### Symptoms
 
 | Symptom | Possible Cause |
 |---|---|
-| Pod is Running, but `/health` fails | Service selector issue |
-| port-forward fails | Service or Pod endpoint issue |
-| Service endpoint is empty | Pod labels and Service selector do not match |
-| ALB exists, but target is unhealthy | Service `targetPort` issue |
+| Pod is Running but `/health` fails | Service selector issue |
+| Port-forwarding fails | Service or Pod endpoint issue |
+| Service endpoints unavailable | Pod labels and Service selectors do not match |
+| ALB exists but targets are unhealthy | Service targetPort configuration issue |
 
-### Investigation Steps
+### Investigation Procedure
 
-Check Service:
+Check Service status:
 
 ```bash
 kubectl get service -n koreanmate
 ```
 
-Check Service details:
+Inspect Service details:
 
 ```bash
 kubectl describe service backend -n koreanmate
 ```
 
-Check Endpoints:
+Check endpoints:
 
 ```bash
 kubectl get endpoints -n koreanmate
 ```
 
-Run internal health check:
+Perform an internal health check:
 
 ```bash
 kubectl port-forward -n koreanmate service/backend 8081:80
 ```
 
-Check from another terminal:
+Run the following command in another terminal:
 
 ```bash
 curl http://localhost:8081/health
 ```
 
-### Response
+### Mitigation
 
-1. Check whether the Service selector matches the Deployment labels.
-2. Check whether the Service `targetPort` matches the Backend container port.
-3. Check whether the Backend Pod is in `Running` state.
-4. If the Endpoint is empty, fix the Service selector.
+1. Verify that the Service selector matches the Pod labels defined in the Deployment.
+2. Verify that the Service `targetPort` matches the Backend container port.
+3. Verify that the Backend Pod is in the `Running` state.
+4. If endpoints are unavailable due to a selector mismatch, correct the Service selector.
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
 | Service exists | `kubectl get svc -n koreanmate` |
-| Endpoint exists | `kubectl get endpoints -n koreanmate` |
-| Internal health check succeeds | `curl http://localhost:8081/health` |
+| Endpoints available | `kubectl get endpoints -n koreanmate` |
+| Internal health check successful | `curl http://localhost:8081/health` |
 
 ---
 
@@ -355,26 +357,26 @@ curl http://localhost:8081/health
 
 | Symptom | Possible Cause |
 |---|---|
-| Ingress ADDRESS is empty | AWS Load Balancer Controller issue |
-| ALB DNS is not reachable | ALB creation failure or security group issue |
-| `/health` returns 503 | Target Group is unhealthy |
-| Ingress event error appears | Annotation, subnet, or IAM permission issue |
+| Ingress ADDRESS unavailable | AWS Load Balancer Controller issue |
+| ALB DNS inaccessible | ALB provisioning failure or Security Group issue |
+| `/health` returns HTTP 503 | Target Group has no available healthy targets |
+| Ingress Event errors | Annotation, Subnet, or IAM permission issue |
 
-### Investigation Steps
+### Investigation Procedure
 
-Check Ingress:
+Check Ingress status:
 
 ```bash
 kubectl get ingress -n koreanmate
 ```
 
-Check Ingress details:
+Inspect Ingress details:
 
 ```bash
 kubectl describe ingress backend -n koreanmate
 ```
 
-Check AWS Load Balancer Controller:
+Check AWS Load Balancer Controller status:
 
 ```bash
 kubectl get pods -n kube-system | grep aws-load-balancer-controller
@@ -386,27 +388,27 @@ Check Controller logs:
 kubectl logs -n kube-system deployment/aws-load-balancer-controller
 ```
 
-Run ALB health check:
+Perform an ALB health check:
 
 ```bash
 curl http://<ALB_DNS_NAME>/health
 ```
 
-### Response
+### Mitigation
 
-1. Check whether the AWS Load Balancer Controller Pod is Running.
+1. Verify that the AWS Load Balancer Controller Pods are in the `Running` state.
 2. Check the IRSA annotation on the Controller ServiceAccount.
-3. Check the Ingress annotations.
-4. Check whether the Service endpoint exists.
+3. Review Ingress annotations.
+4. Verify that Service endpoints are available.
 5. Check Target Group health in the AWS Console.
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
-| Ingress ADDRESS is created | `kubectl get ingress -n koreanmate` |
-| ALB Controller is Running | `kubectl get pods -n kube-system` |
-| ALB health check succeeds | `curl http://<ALB_DNS_NAME>/health` |
+| Ingress ADDRESS provisioned | `kubectl get ingress -n koreanmate` |
+| ALB Controller Running | `kubectl get pods -n kube-system` |
+| ALB health check successful | `curl http://<ALB_DNS_NAME>/health` |
 
 ---
 
@@ -416,46 +418,46 @@ curl http://<ALB_DNS_NAME>/health
 
 | Symptom | Possible Cause |
 |---|---|
-| Backend cannot access DynamoDB | Backend Pod IRSA permission is insufficient |
-| Bedrock call fails | Missing `bedrock:InvokeModel` permission |
-| SSM Parameter lookup fails | Missing `ssm:GetParameter` permission |
-| ALB is not created | AWS Load Balancer Controller IRSA issue |
-| AccessDenied occurs | IAM Policy or Trust Policy issue |
+| Backend fails to access DynamoDB | Insufficient Backend Pod IRSA permissions |
+| Bedrock invocation fails | Missing `bedrock:InvokeModel` permission |
+| SSM Parameter retrieval fails | Missing `ssm:GetParameter` permission |
+| ALB is not provisioned | AWS Load Balancer Controller IRSA issue |
+| AccessDenied error | IAM Policy or Trust Policy issue |
 
-### Investigation Steps
+### Investigation Procedure
 
-Check Backend ServiceAccount:
+Check the Backend ServiceAccount:
 
 ```bash
 kubectl describe serviceaccount backend -n koreanmate
 ```
 
-Check AWS Load Balancer Controller ServiceAccount:
+Check the AWS Load Balancer Controller ServiceAccount:
 
 ```bash
 kubectl describe serviceaccount aws-load-balancer-controller -n kube-system
 ```
 
-Check Backend Pod IAM Role:
+Check the Backend Pod IAM Role:
 
 ```bash
 aws iam get-role \
   --role-name koreanmate-dev-eks-cluster-backend-pod-role
 ```
 
-Check ALB Controller IAM Role:
+Check the ALB Controller IAM Role:
 
 ```bash
 aws iam get-role \
   --role-name koreanmate-dev-eks-cluster-aws-load-balancer-controller-role
 ```
 
-### Response
+### Mitigation
 
-1. Check whether the ServiceAccount has the `eks.amazonaws.com/role-arn` annotation.
-2. Check whether the IAM Role Trust Policy is connected to the OIDC provider.
-3. Check whether the Trust Policy subject points to the correct ServiceAccount.
-4. Check whether the IAM Policy contains the required AWS API permissions.
+1. Verify that the ServiceAccount contains the `eks.amazonaws.com/role-arn` annotation.
+2. Verify that the IAM Role Trust Policy references the correct OIDC provider.
+3. Verify that the Trust Policy subject matches the intended Kubernetes ServiceAccount.
+4. Verify that the IAM Policy includes the required AWS API permissions.
 
 Expected Backend Pod Trust Policy subject:
 
@@ -465,22 +467,22 @@ system:serviceaccount:koreanmate:backend
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
 | ServiceAccount annotation exists | `kubectl describe serviceaccount` |
 | Trust Policy subject matches | `aws iam get-role` |
-| Backend API responds normally | ALB API call |
-| ALB is automatically created | `kubectl get ingress` |
+| Backend API responds successfully | API request through ALB |
+| ALB successfully provisioned | `kubectl get ingress` |
 
 ---
 
-## 9. Backend API 500 Issues
+## 9. Backend API HTTP 500 Issues
 
 ### Symptoms
 
-A 500 response is returned when calling the API through the ALB address.
+An HTTP 500 response is returned when accessing a Backend API through the ALB address.
 
-Target APIs:
+APIs to validate:
 
 ```text
 POST /correction
@@ -488,17 +490,17 @@ POST /conversation
 POST /level-test
 ```
 
-### Main Causes
+### Common Causes
 
 | Cause | Description |
 |---|---|
-| Missing environment variable | Missing table name, model ID, or similar configuration |
-| Insufficient IRSA permission | DynamoDB, SSM, or Bedrock access failure |
-| Bedrock call failure | Model ID, region, or permission issue |
-| DynamoDB write failure | Table name, key schema, or IAM issue |
-| Backend code error | Runtime exception inside the container |
+| Missing Environment Variables | Missing table names, Model ID, or other required configuration values |
+| Insufficient IRSA Permissions | Failure to access DynamoDB, SSM, or Bedrock |
+| Bedrock Invocation Failure | Incorrect Model ID, Region, or IAM permissions |
+| DynamoDB Write Failure | Table name, Key Schema, or IAM permission issue |
+| Backend Code Error | Exception occurring in the container runtime |
 
-### Investigation Steps
+### Investigation Procedure
 
 Check Backend logs:
 
@@ -518,7 +520,7 @@ Check environment variables:
 kubectl describe deployment backend -n koreanmate
 ```
 
-Call ALB API:
+Test the API through ALB:
 
 ```bash
 curl -X POST http://<ALB_DNS_NAME>/correction \
@@ -529,22 +531,22 @@ curl -X POST http://<ALB_DNS_NAME>/correction \
   }'
 ```
 
-### Response
+### Mitigation
 
-1. Check the actual error message in the logs.
-2. If an environment variable is missing, update the Deployment manifest.
-3. If the error is `AccessDenied`, check the Backend Pod IRSA Role permissions.
-4. If the error is related to Bedrock, check the model ID and region.
-5. If the error is related to DynamoDB, check the table name and key schema.
+1. Identify the actual error message in the Backend logs.
+2. If environment variables are missing, correct the Deployment manifest.
+3. If an AccessDenied error occurs, inspect the Backend Pod IRSA Role permissions.
+4. If a Bedrock error occurs, verify the Model ID and AWS Region.
+5. If a DynamoDB error occurs, verify the table name and Key Schema.
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
 | API returns HTTP 200 | curl test |
-| No Backend error logs | `kubectl logs` |
-| DynamoDB write succeeds | Check DynamoDB table |
-| Bedrock result is returned | Check API response body |
+| No relevant errors in Backend logs | `kubectl logs` |
+| DynamoDB write successful | Inspect the DynamoDB table |
+| Bedrock response returned | Inspect the API response body |
 
 ---
 
@@ -554,13 +556,13 @@ curl -X POST http://<ALB_DNS_NAME>/correction \
 
 | Symptom | Possible Cause |
 |---|---|
-| Argo CD Pod is Pending | Insufficient Node Pod capacity |
+| Argo CD Pod Pending | Insufficient Node Pod capacity |
 | Repo Server Error | Missing Secret or ConfigMap |
-| Application is OutOfSync | Git manifest and cluster state do not match |
-| Application is Degraded | Pod, Service, or Ingress issue |
-| UI is not reachable | port-forward stopped or `argocd-server` issue |
+| Application OutOfSync | Inconsistency between Git manifests and Cluster state |
+| Application Degraded | Pod, Service, or Ingress issue |
+| UI inaccessible | Interrupted port-forwarding or argocd-server issue |
 
-### Investigation Steps
+### Investigation Procedure
 
 Check Argo CD Pod status:
 
@@ -568,46 +570,46 @@ Check Argo CD Pod status:
 kubectl get pods -n argocd
 ```
 
-Check Application:
+Check Applications:
 
 ```bash
 kubectl get applications -n argocd
 ```
 
-Check Application details:
+Inspect Application details:
 
 ```bash
 kubectl describe application koreanmate-backend -n argocd
 ```
 
-Access Argo CD UI:
+Access the Argo CD UI:
 
 ```bash
 kubectl port-forward svc/argocd-server -n argocd 8082:443
 ```
 
-Browser URL:
+Open the following URL in a browser:
 
 ```text
 https://localhost:8082
 ```
 
-### Response
+### Mitigation
 
-1. Check whether Argo CD Pods are Running.
-2. If `CreateContainerConfigError` occurs, check for missing Secret or ConfigMap.
-3. If Pods are `Pending`, check Node capacity.
-4. If the Application is OutOfSync, check the GitHub branch, path, and manifest changes.
-5. If needed, manually run Sync in the Argo CD UI.
+1. Verify that the Argo CD Pods are in the `Running` state.
+2. If `CreateContainerConfigError` occurs, check for missing Secrets or ConfigMaps.
+3. If Pods remain `Pending`, inspect Node capacity.
+4. If the Application is `OutOfSync`, review the GitHub branch, path, and manifest changes.
+5. If required, manually synchronize the Application through the Argo CD UI.
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
-| Argo CD Pod is Running | `kubectl get pods -n argocd` |
-| Application is Synced | Argo CD UI |
-| Application is Healthy | Argo CD UI |
-| Backend Pod is normal | `kubectl get pods -n koreanmate` |
+| Argo CD Pods Running | `kubectl get pods -n argocd` |
+| Application Synced | Argo CD UI |
+| Application Healthy | Argo CD UI |
+| Backend Pod operational | `kubectl get pods -n koreanmate` |
 
 ---
 
@@ -617,13 +619,13 @@ https://localhost:8082
 
 | Symptom | Possible Cause |
 |---|---|
-| Prometheus is Pending | Insufficient node resources or Pod capacity |
-| Grafana is not reachable | port-forward stopped |
-| Targets are DOWN | Prometheus scrape failure |
-| Backend metrics are missing | Wrong Namespace/Pod selection or metrics collection issue |
-| Dashboard has no data | Prometheus datasource issue |
+| Prometheus Pending | Insufficient Node resources or Pod capacity |
+| Grafana inaccessible | Interrupted port-forwarding |
+| Targets DOWN | Prometheus scrape failure |
+| Backend metrics unavailable | Incorrect Namespace/Pod selection or metrics collection issue |
+| Dashboard data unavailable | Prometheus datasource issue |
 
-### Investigation Steps
+### Investigation Procedure
 
 Check Monitoring Pod status:
 
@@ -637,7 +639,7 @@ Access Prometheus Targets:
 kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090
 ```
 
-Browser URL:
+Open the following URL in a browser:
 
 ```text
 http://localhost:9090/targets
@@ -649,35 +651,35 @@ Access Grafana:
 kubectl port-forward -n monitoring svc/monitoring-grafana 3002:80
 ```
 
-Browser URL:
+Open the following URL in a browser:
 
 ```text
 http://localhost:3002
 ```
 
-Check Grafana password:
+Retrieve the Grafana administrator password:
 
 ```bash
 kubectl get secret -n monitoring monitoring-grafana \
   -o jsonpath="{.data.admin-password}" | base64 -d
 ```
 
-### Response
+### Mitigation
 
-1. Check whether all Monitoring Pods are Running.
-2. If Prometheus Server is Pending, inspect Events with `kubectl describe pod`.
-3. If the issue is insufficient Node resources or Pod capacity, temporarily scale the NodeGroup.
-4. If Grafana is not reachable, check whether port-forward is still running.
-5. Check whether scrape targets are `UP` in Prometheus Targets.
+1. Verify that all Monitoring Pods are in the `Running` state.
+2. If the Prometheus Server remains `Pending`, inspect Events using `kubectl describe pod`.
+3. If Node resources or Pod capacity are insufficient, temporarily scale up the NodeGroup.
+4. If Grafana is inaccessible, verify that port-forwarding is active.
+5. Verify that the scrape targets are in the `UP` state on the Prometheus Targets page.
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
-| Monitoring Pods are Running | `kubectl get pods -n monitoring` |
-| Prometheus Targets are UP | `/targets` page |
-| Grafana is reachable | `http://localhost:3002` |
-| Backend metrics are visible | Kubernetes Namespace(Pods) Dashboard |
+| Monitoring Pods Running | `kubectl get pods -n monitoring` |
+| Prometheus Targets UP | `/targets` page |
+| Grafana accessible | `http://localhost:3002` |
+| Backend metrics available | Kubernetes Namespace (Pods) Dashboard |
 
 ---
 
@@ -687,23 +689,23 @@ kubectl get secret -n monitoring monitoring-grafana \
 
 | Symptom | Possible Cause |
 |---|---|
-| Image build fails | Dockerfile or TypeScript build issue |
-| Trivy scan fails | Image vulnerability or scan configuration issue |
-| ECR push fails | GitHub OIDC, IAM permission, or ECR login issue |
-| EKS still uses the previous image | Image tag unchanged or image pull policy issue |
+| Image build failure | Dockerfile or TypeScript build issue |
+| Trivy scan failure | Image vulnerabilities or scan configuration issue |
+| ECR push failure | GitHub OIDC, IAM permissions, or ECR authentication issue |
+| EKS uses an outdated image | Unchanged image tag or image pull policy issue |
 
-### Investigation Steps
+### Investigation Procedure
 
-Check GitHub Actions:
+Review GitHub Actions:
 
 ```text
 GitHub Repository
 → Actions
 → EKS Backend Image Build
-→ Check the failed step logs
+→ Review failed step logs
 ```
 
-Check ECR image:
+Check the ECR image:
 
 ```bash
 aws ecr describe-images \
@@ -712,19 +714,19 @@ aws ecr describe-images \
   --image-ids imageTag=dev
 ```
 
-Check current Deployment image:
+Check the image referenced by the current Deployment:
 
 ```bash
 kubectl get deployment backend -n koreanmate \
   -o jsonpath="{.spec.template.spec.containers[0].image}"
 ```
 
-### Response
+### Mitigation
 
-1. Check the failed GitHub Actions step.
-2. If Docker build fails, reproduce the same build locally.
-3. If ECR push fails, check the ECR permissions on the GitHub OIDC Role.
-4. If the image has been updated but the Pod still uses the old one, restart the rollout.
+1. Identify the failed GitHub Actions step.
+2. If Docker build fails, reproduce the issue in the local Docker environment.
+3. If ECR push fails, inspect the ECR permissions assigned to the GitHub OIDC Role.
+4. If the image has been updated but the Pod still uses an outdated image, verify the image pull policy and restart the Deployment.
 
 ```bash
 kubectl rollout restart deployment/backend -n koreanmate
@@ -732,34 +734,32 @@ kubectl rollout restart deployment/backend -n koreanmate
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
-| GitHub Actions succeeds | Actions page |
-| ECR image digest exists | `aws ecr describe-images` |
-| Backend Pod is Running | `kubectl get pods -n koreanmate` |
-| API responds normally | curl test |
+| GitHub Actions successful | GitHub Actions page |
+| ECR image digest available | `aws ecr describe-images` |
+| Backend Pod Running | `kubectl get pods -n koreanmate` |
+| API responds successfully | curl test |
 
 ---
 
-## 13. Cost Increase Response
+## 13. Cost Increase Management
 
 ### Symptoms
 
-AWS cost increases faster than expected after EKS validation.
+AWS costs increase more rapidly than expected during or after EKS resource validation.
 
-### Main Causes
-
-| Cause | Description |
+| Cost Component | Possible Cause |
 |---|---|
-| EKS Control Plane | Cost is generated while the cluster exists |
-| Worker Node | EC2 NodeGroup cost is generated |
-| ALB | ALB created by Ingress generates cost |
-| EBS Volume | Node or monitoring-related volumes may remain |
-| CloudWatch Logs | Log storage cost |
-| Prometheus / Grafana | Pod resource usage may require node scaling |
-| NAT Gateway | If used, it continuously generates cost |
+| EKS Control Plane | Ongoing charges while the cluster remains provisioned |
+| Worker Nodes | EC2 NodeGroup costs |
+| ALB | Charges for the ALB provisioned through Ingress |
+| EBS Volumes | Storage costs associated with Nodes or Monitoring resources |
+| CloudWatch Logs | Log storage costs |
+| Prometheus / Grafana | Additional Worker Node capacity required for Monitoring Pods |
+| NAT Gateway | Ongoing charges when provisioned |
 
-### Investigation Steps
+### Investigation Procedure
 
 Check current Nodes:
 
@@ -773,49 +773,49 @@ Check all Pods:
 kubectl get pods -A
 ```
 
-Check Terraform resources:
+Inspect Terraform-managed resources:
 
 ```bash
 cd infra/eks/envs/dev
 terraform state list
 ```
 
-Check AWS Cost Explorer:
+Review AWS Cost Explorer:
 
 ```text
 AWS Console
 → Billing and Cost Management
 → Cost Explorer
-→ Check cost by service
+→ Review costs by AWS service
 ```
 
-### Response
+### Mitigation
 
-After validation is complete, delete Helm-managed resources first.
+After validation is complete, remove the Helm-managed Monitoring Stack.
 
 ```bash
 helm uninstall monitoring -n monitoring
 ```
 
-Delete Argo CD:
+Remove Argo CD:
 
 ```bash
 kubectl delete namespace argocd
 ```
 
-Delete monitoring namespace:
+Remove the Monitoring Namespace:
 
 ```bash
 kubectl delete namespace monitoring
 ```
 
-Delete Backend application:
+Remove the Backend Application:
 
 ```bash
 kubectl delete -f deploy/k8s/backend/
 ```
 
-Destroy the EKS environment:
+Destroy the EKS infrastructure:
 
 ```bash
 cd infra/eks/envs/dev
@@ -824,31 +824,29 @@ terraform destroy
 
 ### Recovery Criteria
 
-| Criterion | How to Verify |
+| Criteria | Verification Method |
 |---|---|
-| EKS Cluster is deleted | `aws eks list-clusters` |
-| ALB is deleted | `aws elbv2 describe-load-balancers` |
-| No unnecessary EBS volume remains | `aws ec2 describe-volumes` |
-| Cost increase stops | Cost Explorer |
+| EKS Cluster deleted | `aws eks list-clusters` |
+| ALB deleted | `aws elbv2 describe-load-balancers` |
+| No unnecessary EBS volumes | `aws ec2 describe-volumes` |
+| Ongoing infrastructure charges reduced | AWS Cost Explorer |
 
 ---
 
 ## 14. Emergency Recovery Checklist
 
-When an issue occurs, quickly check the following items.
+When an operational incident occurs, quickly verify the following items.
 
-```text
-[ ] Confirm kubectl context is koreanmate-dev-eks-cluster
-[ ] Confirm EKS Node is Ready
-[ ] Confirm Backend Pod is Running
-[ ] Check Backend Pod logs for errors
-[ ] Confirm Service endpoint exists
-[ ] Confirm Ingress has an ALB DNS address
-[ ] Check ALB /health response
-[ ] Check AWS Load Balancer Controller status
-[ ] Check Backend ServiceAccount IRSA annotation
-[ ] Confirm Argo CD Application is Synced / Healthy
-[ ] Confirm Prometheus Targets are UP
-[ ] Confirm Grafana shows backend Pod metrics
-[ ] Check recent GitHub Actions Image Build failure
-```
+- [ ] Verify that the kubectl context points to `koreanmate-dev-eks-cluster`
+- [ ] Verify that EKS Nodes are in the `Ready` state
+- [ ] Verify that the Backend Pod is in the `Running` state
+- [ ] Check Backend Pod logs for errors
+- [ ] Verify that Service endpoints are available
+- [ ] Verify that the ALB DNS address has been provisioned for the Ingress
+- [ ] Verify the ALB `/health` response
+- [ ] Check the AWS Load Balancer Controller status
+- [ ] Verify the Backend ServiceAccount IRSA annotation
+- [ ] Verify that the Argo CD Application is `Synced` and `Healthy`
+- [ ] Verify that Prometheus Targets are `UP`
+- [ ] Verify Backend Pod metrics in Grafana
+- [ ] Check for recent GitHub Actions image build failures

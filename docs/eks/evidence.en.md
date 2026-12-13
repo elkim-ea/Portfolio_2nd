@@ -1,20 +1,19 @@
 # KoreanMate EKS Evidence
 
-> Purpose: This document provides evidence that the KoreanMate EKS version successfully validated Kubernetes-based deployment, GitHub Actions image build automation, ECR image push, ALB Ingress, IRSA, Argo CD GitOps, and Prometheus/Grafana observability.
->
-> Target environment: AWS Seoul Region `ap-northeast-2`, EKS `dev` environment, Terraform-based IaC
+> Purpose: Provide evidence that Kubernetes-based deployment, GitHub Actions image builds, ECR Push, ALB Ingress, IRSA, Argo CD GitOps, and Prometheus/Grafana observability were successfully implemented and validated in the KoreanMate EKS version.
+> Environment: AWS Seoul Region `ap-northeast-2`, EKS `dev` environment, Terraform-based IaC.
 
 ---
 
-## 1. EKS Cluster / NodeGroup Verification
+## 1. EKS Cluster / NodeGroup Creation Verification
 
-After creating the EKS cluster and Managed NodeGroup with Terraform, I verified whether the worker nodes had successfully joined the EKS cluster by running the following command:
+After provisioning the EKS Cluster and Managed NodeGroup using Terraform, the `kubectl get nodes` command was used to verify that the Worker Nodes successfully joined the EKS cluster.
 
 ```bash
 kubectl get nodes
 ```
 
-The result showed that the worker nodes were in the `Ready` state.
+The Worker Nodes were confirmed to be in the `Ready` state.
 
 <img src="./images/evidence/eks-nodegroup-scaled-to-3.png" width="800">
 
@@ -22,7 +21,7 @@ The result showed that the worker nodes were in the `Ready` state.
 
 ## 2. ECR Backend Image Push Verification
 
-I built the backend container image with Docker and pushed it to Amazon ECR with the `dev` tag.
+The Backend container image was built using Docker and pushed to the Amazon ECR Repository with the `dev` tag.
 
 ```bash
 aws ecr describe-images \
@@ -31,7 +30,7 @@ aws ecr describe-images \
   --image-ids imageTag=dev
 ```
 
-The result confirmed that the `koreanmate-dev-backend:dev` image was successfully uploaded to ECR and that an image digest was generated.
+The `koreanmate-dev-backend:dev` image was successfully uploaded to ECR, and an image digest was generated.
 
 <img src="./images/evidence/02-ecr-image-push-success.png" width="800">
 
@@ -39,7 +38,7 @@ The result confirmed that the `koreanmate-dev-backend:dev` image was successfull
 
 ## 3. GitHub Actions EKS Image Build Verification
 
-I configured GitHub Actions to automatically run the backend Docker image build, Trivy scan, and ECR push process.
+GitHub Actions was configured to automate the Backend Docker image build, Trivy scan, and ECR Push.
 
 Workflow:
 
@@ -47,7 +46,7 @@ Workflow:
 EKS Backend Image Build
 ```
 
-The workflow completed successfully, and all checks for the backend image build and push job passed.
+All checks passed, and the Backend image build and push job completed successfully.
 
 <img src="./images/evidence/03-github-actions-eks-image-build-success.png" width="800">
 
@@ -55,15 +54,15 @@ The workflow completed successfully, and all checks for the backend image build 
 
 ## 4. Trivy Image Scan Verification
 
-Trivy was used inside the GitHub Actions workflow to scan the backend Docker image for vulnerabilities.
+Trivy was used within the GitHub Actions workflow to scan the Backend Docker image for security vulnerabilities.
 
-Scan target:
+Scan Target:
 
 ```text
 koreanmate-dev-backend:dev
 ```
 
-The scan result was recorded in the GitHub Actions logs and is used as evidence that the container image was checked for HIGH and CRITICAL vulnerabilities before being pushed.
+The scan results were recorded in GitHub Actions logs and used as evidence for identifying HIGH and CRITICAL vulnerabilities and validating container image security.
 
 <img src="./images/evidence/04-trivy-scan-result.png" width="800">
 
@@ -71,13 +70,13 @@ The scan result was recorded in the GitHub Actions logs and is used as evidence 
 
 ## 5. AWS Load Balancer Controller Verification
 
-I installed the AWS Load Balancer Controller in the EKS cluster and verified that the controller pods were running in the `kube-system` namespace.
+The AWS Load Balancer Controller was installed in the EKS cluster, and its Pods were checked to verify that they were running correctly in the `kube-system` namespace.
 
 ```bash
 kubectl get pods -n kube-system | grep aws-load-balancer-controller
 ```
 
-The result showed that both AWS Load Balancer Controller pods were in the `Running` state.
+Both AWS Load Balancer Controller Pods were confirmed to be in the `Running` state.
 
 <img src="./images/evidence/05-alb-controller-running.png" width="800">
 
@@ -85,13 +84,13 @@ The result showed that both AWS Load Balancer Controller pods were in the `Runni
 
 ## 6. AWS Load Balancer Controller IRSA Verification
 
-I connected an IAM Role to the AWS Load Balancer Controller ServiceAccount so that the controller could manage AWS resources.
+An IAM Role was associated with the ServiceAccount to allow the AWS Load Balancer Controller to manage AWS resources.
 
 ```bash
 kubectl describe serviceaccount aws-load-balancer-controller -n kube-system
 ```
 
-The result confirmed that the IAM Role ARN annotation was correctly attached to the ServiceAccount.
+The IAM Role ARN annotation was successfully associated with the ServiceAccount.
 
 ```text
 eks.amazonaws.com/role-arn: arn:aws:iam::127696278675:role/koreanmate-dev-eks-cluster-aws-load-balancer-controller-role
@@ -103,14 +102,14 @@ eks.amazonaws.com/role-arn: arn:aws:iam::127696278675:role/koreanmate-dev-eks-cl
 
 ## 7. Backend Pod IRSA Role Verification
 
-I configured a dedicated IAM Role for the backend pod so it could access DynamoDB, SSM Parameter Store, and Amazon Bedrock.
+A dedicated IAM Role was configured to allow the Backend Pod to access DynamoDB, SSM Parameter Store, and Amazon Bedrock.
 
 ```bash
 aws iam get-role \
   --role-name koreanmate-dev-eks-cluster-backend-pod-role
 ```
 
-The result confirmed that the IAM Role trust policy was restricted to the `system:serviceaccount:koreanmate:backend` ServiceAccount for `AssumeRoleWithWebIdentity`.
+The IAM Role trust policy was verified to restrict `AssumeRoleWithWebIdentity` access to the designated Kubernetes ServiceAccount.
 
 ```text
 system:serviceaccount:koreanmate:backend
@@ -122,21 +121,21 @@ system:serviceaccount:koreanmate:backend
 
 ## 8. Backend Pod Deployment Verification
 
-The backend pod was deployed to EKS using a Kubernetes Deployment.
+The Backend Pod was deployed to EKS through a Kubernetes Deployment.
 
 ```bash
 kubectl get pods -n koreanmate
 ```
 
-The result confirmed that the backend pod was running successfully.
+The Backend Pod was confirmed to be in the `Running` state.
 
 <img src="./images/evidence/08-backend-pod-running.png" width="800">
 
 ---
 
-## 9. Backend Service Internal Communication Verification
+## 9. Backend Service Internal Connectivity Verification
 
-I used port-forwarding to call the `/health` endpoint and verify that the Kubernetes Service correctly routed traffic to the backend pod.
+To verify Backend Service connectivity, the `/health` endpoint was accessed using Kubernetes port-forwarding.
 
 ```bash
 kubectl port-forward -n koreanmate service/backend 8081:80
@@ -154,7 +153,9 @@ Response:
 
 ## 10. ALB Ingress External Access Verification
 
-The AWS Load Balancer Controller created an ALB based on the Ingress resource. I verified external access to the backend `/health` endpoint through the ALB DNS name.
+The AWS Load Balancer Controller provisioned an Application Load Balancer based on the Kubernetes Ingress resource.
+
+External access to the Backend `/health` endpoint was verified using the ALB DNS address.
 
 ```bash
 kubectl get ingress -n koreanmate
@@ -172,9 +173,9 @@ Response:
 
 ---
 
-## 11. Backend API Call Verification
+## 11. Backend API Verification
 
-I called the main backend APIs through the ALB endpoint to confirm that the EKS environment could process application requests correctly.
+Backend APIs were accessed through the ALB address to verify that the main application features operated correctly in the EKS environment.
 
 Verified APIs:
 
@@ -196,13 +197,13 @@ All three APIs returned successful responses through the ALB Ingress.
 
 ## 12. Argo CD Installation Verification
 
-After installing Argo CD in the EKS cluster, I verified that all Argo CD components were running.
+Argo CD was installed in the EKS cluster, and its components were checked to verify that they were in the `Running` state.
 
 ```bash
 kubectl get pods -n argocd
 ```
 
-The result showed that the Argo CD Application Controller, Repo Server, Redis, Dex Server, and Argo CD Server were all running successfully.
+The Argo CD Application Controller, Repo Server, Redis, Dex Server, and Argo CD Server were confirmed to be running successfully.
 
 <img src="./images/evidence/12-argocd-pods-running.png" width="800">
 
@@ -210,9 +211,9 @@ The result showed that the Argo CD Application Controller, Repo Server, Redis, D
 
 ## 13. Argo CD Application Synced / Healthy Verification
 
-I created an Argo CD Application to watch the Kubernetes manifests in the GitHub repository.
+An Argo CD Application was created and configured to monitor Kubernetes manifests stored in the GitHub Repository.
 
-Application configuration:
+Application Configuration:
 
 ```text
 Application: koreanmate-backend
@@ -223,7 +224,7 @@ Destination: in-cluster
 Namespace: koreanmate
 ```
 
-The Argo CD UI confirmed that the `koreanmate-backend` Application was in the `Synced` and `Healthy` states.
+The `koreanmate-backend` Application was confirmed to be in the `Synced` and `Healthy` states in the Argo CD UI.
 
 <img src="./images/evidence/argocd-application-synced-healthy.png" width="800">
 
@@ -231,13 +232,13 @@ The Argo CD UI confirmed that the `koreanmate-backend` Application was in the `S
 
 ## 14. Monitoring Stack Pod Verification
 
-After installing Prometheus, Grafana, Alertmanager, kube-state-metrics, and node-exporter, I verified the pod status in the `monitoring` namespace.
+Prometheus, Grafana, Alertmanager, kube-state-metrics, and node-exporter were installed, and the Pod status in the `monitoring` namespace was verified.
 
 ```bash
 kubectl get pods -n monitoring
 ```
 
-The result showed that all monitoring components were running successfully.
+All monitoring components were confirmed to be in the `Running` state.
 
 <img src="./images/evidence/monitoring-pods-running.png" width="800">
 
@@ -245,9 +246,9 @@ The result showed that all monitoring components were running successfully.
 
 ## 15. Prometheus Targets UP Verification
 
-I checked the Prometheus Targets page to verify that scrape targets were being collected correctly.
+The Prometheus Targets page was used to verify that metrics were successfully collected from the monitored targets.
 
-Access method:
+Access Method:
 
 ```bash
 kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090
@@ -257,7 +258,7 @@ kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 909
 http://localhost:9090/targets
 ```
 
-The result showed that the Grafana and Alertmanager targets were in the `UP` state.
+The Grafana and Alertmanager targets were confirmed to be in the `UP` state.
 
 <img src="./images/evidence/15-prometheus-targets-up.png" width="800">
 
@@ -265,9 +266,9 @@ The result showed that the Grafana and Alertmanager targets were in the `UP` sta
 
 ## 16. Grafana Cluster Dashboard Verification
 
-I used the Grafana Kubernetes dashboard to check cluster-wide CPU, memory, and namespace-level resource usage for the EKS cluster.
+The Grafana Kubernetes Dashboard was used to monitor CPU usage, memory usage, and resource utilization across namespaces in the EKS cluster.
 
-Access method:
+Access Method:
 
 ```bash
 kubectl port-forward -n monitoring svc/monitoring-grafana 3002:80
@@ -277,7 +278,7 @@ kubectl port-forward -n monitoring svc/monitoring-grafana 3002:80
 http://localhost:3002
 ```
 
-The dashboard displayed CPU and memory usage for the `argocd`, `monitoring`, `kube-system`, and `koreanmate` namespaces.
+CPU and memory usage for the `argocd`, `monitoring`, `kube-system`, and `koreanmate` namespaces were successfully displayed in the Grafana Dashboard.
 
 <img src="./images/evidence/16-grafana-cluster-dashboard1.png" width="800">
 
@@ -287,16 +288,16 @@ The dashboard displayed CPU and memory usage for the `argocd`, `monitoring`, `ku
 
 ## 17. Grafana KoreanMate Backend Pod Metrics Verification
 
-In Grafana's Kubernetes Namespace (Pods) dashboard, I selected the `koreanmate` namespace and checked CPU, memory, and network metrics for the backend pod.
+The `koreanmate` namespace was selected in the Grafana Kubernetes Namespace (Pods) Dashboard to monitor CPU, memory, and network metrics for the Backend Pod.
 
-Target:
+Monitoring Targets:
 
 ```text
 Namespace: koreanmate
 Pod: backend-*
 ```
 
-The dashboard displayed CPU usage, memory usage, and network receive/transmit metrics for the KoreanMate backend pod.
+CPU usage, memory usage, and network receive/transmit metrics for the KoreanMate Backend Pod were successfully displayed.
 
 <img src="./images/evidence/17-grafana-backend-pod-metrics1.png" width="800">
 
@@ -308,13 +309,17 @@ The dashboard displayed CPU usage, memory usage, and network receive/transmit me
 
 ## 18. EKS Cost Cleanup Verification
 
-After completing the EKS validation and documentation, I deleted the EKS-related resources to avoid ongoing costs.
+After completing EKS validation and documentation, EKS-related resources were removed to prevent ongoing infrastructure costs.
 
-EKS can continue to generate costs while the cluster exists. Additional cost sources can include worker nodes, ALB, EBS volumes, NAT Gateway, ECR images, and CloudWatch Logs. Therefore, this EKS version was not designed as an always-on production environment. Instead, it was used to validate Kubernetes operations, capture evidence, document the result, and then clean up the resources.
+Amazon EKS incurs Control Plane costs while the cluster remains provisioned. Additional costs may also arise from Worker Nodes, ALBs, EBS volumes, NAT Gateways, ECR image storage, and CloudWatch Logs.
 
-Before deletion, I first deleted the Kubernetes Ingress so that the AWS Load Balancer Controller could remove the ALB. After that, I cleaned up the backend namespace, Argo CD, and the monitoring stack, then ran Terraform destroy.
+Therefore, the EKS version was not intended for continuous operation. Instead, it was designed to validate Kubernetes operational capabilities, collect supporting evidence, and remove resources after validation.
 
-After cleanup, I verified the following resources using the AWS CLI.
+Before destroying the infrastructure, the Kubernetes Ingress was deleted to allow the AWS Load Balancer Controller to clean up the associated ALB.
+
+The Backend namespace, Argo CD, and Monitoring Stack were then removed, followed by `terraform destroy`.
+
+After resource cleanup, the following items were verified using the AWS CLI.
 
 ---
 
@@ -324,7 +329,7 @@ After cleanup, I verified the following resources using the AWS CLI.
 aws eks list-clusters --region ap-northeast-2
 ```
 
-The result confirmed that no EKS cluster remained.
+No remaining EKS clusters were found.
 
 ```json
 {
@@ -341,7 +346,7 @@ aws elbv2 describe-load-balancers \
   --region ap-northeast-2
 ```
 
-The result confirmed that no Application Load Balancer created by the EKS Ingress remained.
+No remaining Application Load Balancers associated with the EKS Ingress were found.
 
 ```json
 {
@@ -351,7 +356,7 @@ The result confirmed that no Application Load Balancer created by the EKS Ingres
 
 ---
 
-### 18.3 EBS Volume Cleanup Verification
+### 18.3 Remaining EBS Volume Verification
 
 ```bash
 aws ec2 describe-volumes \
@@ -359,7 +364,7 @@ aws ec2 describe-volumes \
   --filters Name=status,Values=available
 ```
 
-The result confirmed that there were no remaining EBS volumes in the `available` state after deletion.
+No remaining EBS volumes in the `available` state were found after resource cleanup.
 
 ```json
 {
@@ -369,7 +374,7 @@ The result confirmed that there were no remaining EBS volumes in the `available`
 
 ---
 
-### 18.4 NAT Gateway Cleanup Verification
+### 18.4 Remaining NAT Gateway Verification
 
 ```bash
 aws ec2 describe-nat-gateways \
@@ -377,7 +382,7 @@ aws ec2 describe-nat-gateways \
   --filter Name=state,Values=available,pending
 ```
 
-The result confirmed that there were no NAT Gateways in the `available` or `pending` state.
+No NAT Gateways in the `available` or `pending` states were found.
 
 ```json
 {
@@ -396,7 +401,7 @@ aws ecr describe-repositories \
   --region ap-northeast-2
 ```
 
-The result confirmed that the ECR repository used for the EKS backend image had been deleted.
+The ECR Repository used to store the EKS Backend container image was confirmed to have been deleted.
 
 ```json
 {
@@ -410,7 +415,9 @@ The result confirmed that the ECR repository used for the EKS backend image had 
 
 ### 18.6 CloudWatch EKS Log Group Deletion Verification
 
-In Git Bash, the `/aws/eks` path can be automatically converted into a Windows path. Therefore, I used `MSYS_NO_PATHCONV=1` to prevent path conversion.
+In the Git Bash environment, the `/aws/eks` path may be automatically converted into a Windows file path.
+
+The `MSYS_NO_PATHCONV=1` environment variable was used to prevent automatic path conversion.
 
 ```bash
 MSYS_NO_PATHCONV=1 aws logs describe-log-groups \
@@ -418,7 +425,7 @@ MSYS_NO_PATHCONV=1 aws logs describe-log-groups \
   --log-group-name-prefix /aws/eks
 ```
 
-The result confirmed that no EKS-related CloudWatch Log Groups remained.
+No remaining EKS-related CloudWatch Log Groups were found.
 
 ```json
 {
@@ -432,26 +439,26 @@ The result confirmed that no EKS-related CloudWatch Log Groups remained.
 
 ## 19. Evidence Summary
 
-The EKS version validated the following areas:
+The following components and operational capabilities were validated in the EKS version.
 
-| Area | Validation |
+| Category | Verification |
 |---|---|
-| EKS Cluster | Verified worker nodes in the `Ready` state |
-| ECR | Verified backend Docker image push |
-| CI/CD | Verified GitHub Actions image build and push |
-| Security | Verified Trivy image scan |
-| IAM | Verified ALB Controller IRSA |
-| IAM | Verified Backend Pod IRSA |
-| Kubernetes | Verified Backend Deployment and Service |
-| Ingress | Verified external access through ALB Ingress |
-| API | Verified successful calls to `/correction`, `/conversation`, and `/level-test` |
-| GitOps | Verified Argo CD `Synced` and `Healthy` states |
-| Monitoring | Verified Prometheus Targets `UP` state |
-| Monitoring | Verified Grafana backend pod metrics |
-| Cost Control | Verified deletion of EKS Cluster, ALB, EBS, NAT Gateway, ECR, and CloudWatch Logs |
+| EKS Cluster | Worker Node Ready status verified |
+| ECR | Backend Docker image push verified |
+| CI/CD | GitHub Actions image build and push verified |
+| Security | Trivy container image scan verified |
+| IAM | AWS Load Balancer Controller IRSA verified |
+| IAM | Backend Pod IRSA verified |
+| Kubernetes | Backend Deployment and Service verified |
+| Ingress | External access through ALB Ingress verified |
+| API | Successful requests to `/correction`, `/conversation`, and `/level-test` verified |
+| GitOps | Argo CD Application Synced and Healthy status verified |
+| Monitoring | Prometheus Targets UP status verified |
+| Monitoring | Grafana Backend Pod metrics verified |
+| Cost Control | EKS Cluster, ALB, EBS, NAT Gateway, ECR, and CloudWatch Logs cleanup verified |
 
-This validation confirmed that the KoreanMate backend can run as a containerized application on EKS, process external requests through ALB Ingress, and access AWS managed services through IRSA.
+This validation confirmed that the KoreanMate Backend could operate as a containerized application in the EKS environment, handle external requests through ALB Ingress, and access AWS managed services through IRSA.
 
-It also confirmed the supporting operational workflow: GitHub Actions for image build automation, ECR for image storage, Trivy for image security scanning, Argo CD for GitOps deployment, and Prometheus/Grafana for Kubernetes observability.
+In addition, GitHub Actions, Amazon ECR, Trivy, Argo CD, Prometheus, and Grafana were used to validate container image builds, security scanning, GitOps deployment, and Kubernetes observability.
 
-After validation and documentation were completed, I deleted the EKS-related resources to reduce ongoing costs and verified through the AWS CLI that no major residual resources remained.
+After completing validation and documentation, EKS-related resources were removed to reduce infrastructure costs. The AWS CLI was used to verify that no remaining resources were found within the scope of the cleanup checks.

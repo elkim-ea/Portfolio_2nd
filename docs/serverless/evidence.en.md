@@ -1,62 +1,15 @@
 # KoreanMate Serverless Evidence
 
-> Purpose: This document demonstrates that the KoreanMate Serverless version was deployed to a real AWS environment, that user actions from the web frontend are correctly connected through API Gateway, Lambda, Bedrock, and DynamoDB, and that the system can be observed through CloudWatch and X-Ray.
-> Reference environment: AWS Seoul Region `ap-northeast-2`, `dev` environment, Terraform-based IaC
+> Purpose: Provide evidence that the KoreanMate Serverless version was successfully deployed in an AWS environment, that user requests are processed through API Gateway, Lambda, Bedrock, and DynamoDB, and that operational observability is available through CloudWatch and X-Ray.
+> Environment: AWS Seoul Region `ap-northeast-2`, `dev` environment, Terraform-based IaC.
 
 ---
 
-## 1. Purpose of This Evidence Document
+## 1. Web Service Access and Feature Execution Evidence
 
-This document is written to present the implementation result of the KoreanMate Serverless version from the perspective of an operational cloud application, not just as a feature checklist.
+Web service access evidence demonstrates that KoreanMate is not simply a collection of provisioned AWS resources, but a deployed application that users can access through a web browser.
 
-The validation criteria are as follows.
-
-| No. | Validation Item | Purpose |
-| -: | --- | --- |
-| 1 | Web service access and feature execution | Verify that real users can access the service through the CloudFront URL and execute application features |
-| 2 | S3 static web deployment | Verify that the React/Vite build output was deployed to S3 |
-| 3 | CloudFront distribution URL | Verify that the frontend was deployed through a CDN |
-| 4 | API Gateway + Cognito Authorizer | Verify that only authenticated users can call protected APIs |
-| 5 | Lambda execution logs | Verify that the serverless backend processes real requests |
-| 6 | DynamoDB table creation | Verify that the data storage layer was created through Terraform |
-| 7 | DynamoDB item persistence | Verify that API results are actually stored in the database |
-| 8 | Usage limit 429 response | Verify cost control and abuse prevention logic |
-| 9 | CloudWatch Logs | Verify that log-based operational troubleshooting is possible |
-| 10 | X-Ray Trace Map | Verify that request tracing and bottleneck analysis are possible |
-| 11 | SSM Parameter Store | Verify that configuration values such as the Bedrock Model ID are separated from source code |
-| 12 | IAM Role and permission separation | Verify that Lambda execution permissions are scoped around the required resources |
-
-The overall validation flow is as follows.
-
-```text
-User Browser
-  ↓
-CloudFront
-  ↓
-S3 Static Frontend
-  ↓
-API Gateway
-  ↓
-Cognito JWT Authorizer
-  ↓
-Lambda
-  ↓
-Bedrock
-  ↓
-DynamoDB
-  ↓
-CloudWatch Logs / X-Ray
-```
-
----
-
-## 2. Web Service Access and Feature Execution Evidence
-
-### Purpose
-
-The web service access evidence shows that KoreanMate was not only provisioned as AWS resources, but also deployed as an actual web service that users can access through a browser.
-
-### Validation Flow
+Verification Flow:
 
 ```text
 User Browser
@@ -74,14 +27,14 @@ Bedrock
 DynamoDB
 ```
 
-### Validation Items
+Verification Items:
 
 | Item | Purpose |
-| --- | --- |
-| CloudFront URL access screen | Verify that the service is actually deployed as a web application |
-| Login or authenticated screen | Verify the Cognito-based authentication flow |
-| Dashboard screen | Show that stored results can be viewed from the user interface |
-| Successful AI feature execution screen | Verify that users can execute the main application features |
+|---|---|
+| CloudFront URL Access | Verify that the web service is accessible |
+| Login or Authenticated Page | Verify the Cognito-based authentication flow |
+| Dashboard | Demonstrate that users can view stored learning results |
+| Successful AI Feature Execution | Verify that users can access and use AI features |
 
 <img src="./images/evidence/web-home-page.png" width="600">
 
@@ -91,51 +44,47 @@ DynamoDB
 
 <img src="./images/evidence/web-ai-feature-success.png" width="600">
 
-### Explanation
+The KoreanMate Frontend was successfully accessed through the CloudFront deployment URL.
 
-I verified that the KoreanMate frontend is accessible through the CloudFront distribution URL.
-I also validated the full request flow where a user executes an AI feature from the web UI, receives a result through API Gateway, Lambda, and Bedrock, and then stores the result in DynamoDB.
+The end-to-end flow was also verified, in which users execute AI features through the web interface, requests are processed through API Gateway, Lambda, and Bedrock, and the generated results are stored in DynamoDB.
 
-This proves that the project was deployed as a usable serverless application, rather than only creating isolated infrastructure resources.
+This demonstrates that KoreanMate was deployed as an accessible Serverless application rather than simply a collection of AWS infrastructure resources.
 
 ---
 
-## 3. S3 Static Web Deployment Evidence
+## 2. S3 Static Website Deployment Evidence
 
-### Purpose
+S3 static website deployment evidence demonstrates that the Frontend build artifacts were uploaded to the designated deployment bucket.
 
-The S3 static web deployment evidence shows that the frontend build output was uploaded to the target deployment bucket.
+CloudFront serves as the CDN that delivers content to users, while S3 serves as the origin storage for React/Vite static files.
 
-CloudFront acts as the CDN that serves content to users, while S3 acts as the origin storage for the React/Vite static files.
-
-### Validation Items
+Verification Items:
 
 | Item | Description |
 |---|---|
-| S3 Bucket | Stores frontend static files |
+| S3 Bucket | Store Frontend static files |
 | index.html | SPA entry point |
-| assets/ | Vite build output |
+| assets/ | Vite build artifacts |
 | favicon.svg / icons.svg | Frontend static resources |
-| Last modified | Confirms the upload time of the latest build output |
+| Last modified | Verify the most recent build artifact upload time |
 
 <img src="./images/evidence/s3-frontend-objects.png" width="600">
 
-### Explanation
+The React/Vite build artifacts were successfully uploaded to the S3 bucket.
 
-I verified that the React/Vite build output was uploaded to the S3 bucket.
-The deployment bucket contains static files such as `index.html`, `assets/`, `favicon.svg`, and `icons.svg`.
+Static files, including `index.html`, `assets/`, `favicon.svg`, and `icons.svg`, were confirmed to be stored in the deployment bucket.
 
-S3 acts as the origin storage for the frontend static files, and users access these resources through CloudFront.
+S3 serves as the origin storage for Frontend static files, and users access these resources through CloudFront.
 
 ---
 
-## 4. CloudFront Distribution URL
+## 3. CloudFront Deployment URL
 
-### Purpose
+Purpose:
 
-The CloudFront distribution URL is evidence that the frontend was deployed to an actual web-accessible environment.
+The CloudFront deployment URL provides evidence that the Frontend has been deployed to an accessible AWS environment.
 
-### Deployment Flow
+Deployment Flow:
 
 ```text
 React/Vite Build
@@ -149,58 +98,53 @@ User Access
 
 <img src="./images/evidence/cloudfront-distribution.png" width="600">
 
-### Explanation
+The Frontend is deployed by uploading Vite build artifacts to S3 and distributing them through CloudFront.
 
-The frontend is deployed by uploading the Vite build output to S3 and serving it through CloudFront.
-This configuration demonstrates a serverless frontend deployment pattern that includes static web hosting, CDN-based delivery, and cache invalidation.
+This establishes a Serverless Frontend deployment architecture that includes static website hosting, CDN-based content delivery, and cache invalidation.
 
 ---
 
-## 5. API Gateway Routes and Authorizer Configuration Evidence
+## 4. API Gateway Route and Authorizer Configuration Evidence
 
-### Purpose
+API Gateway Route and Authorizer configuration evidence verifies that each API route is connected to a Lambda Integration and that access is restricted to authenticated users through the Cognito JWT Authorizer.
 
-The API Gateway route and authorizer evidence verifies that each API path is connected to a Lambda integration and that only authenticated users can access protected routes through the Cognito JWT Authorizer.
+The API Gateway Console is used to verify Route, Authorization, and Integration configurations.
 
-This evidence is based on the API Gateway console, where route, authorization, and integration settings can be checked.
-
-### Validation Items
+Verification Items:
 
 | Item | Description |
 |---|---|
-| Route | API paths such as `/correction`, `/conversation`, `/level-test`, `/usage`, and `/history` |
+| Route | API routes such as `/correction`, `/conversation`, `/level-test`, `/usage`, and `/history` |
 | Method | GET or POST |
-| Authorization | Whether the Cognito JWT Authorizer is attached |
-| Integration | Lambda integration connected to each route |
+| Authorization | Cognito JWT Authorizer configuration |
+| Integration | Lambda Integration associated with each route |
 
 <img src="./images/evidence/api-gateway-routes.png" width="600">
 
-### Explanation
+A Cognito JWT Authorizer was configured in API Gateway HTTP API to restrict access to AI feature APIs to authenticated users.
 
-I configured a Cognito JWT Authorizer on the API Gateway HTTP API so that only authenticated users can call the AI feature APIs.
-This ensures that frontend authentication and backend API access control work together as a single security flow.
+This integrates Frontend authentication and Backend API access control into a unified security flow.
 
-I also verified that unauthenticated requests return `401 Unauthorized`, while requests that exceed the usage limit return `429 Too Many Requests`.
-This demonstrates not only successful responses, but also access control and cost protection behavior required for an operational application.
+The application was also verified to return `401 Unauthorized` for authentication failures and `429 Too Many Requests` when usage limits were exceeded.
 
---- 
+This demonstrates not only successful API responses but also operational access control and cost protection mechanisms.
 
-## 6. API Authentication and Usage Limit Response Validation
+---
 
-### Purpose
+## 5. API Authentication and Usage Limit Response Verification
 
-This validation verifies that the API Gateway Authorizer and the application-level usage limit logic work correctly during real API requests.
+API authentication and usage limit response verification confirms that the API Gateway Authorizer and application-level usage limit logic operate correctly during actual API requests.
 
-The API Gateway console does not directly show 401, 200, and 429 response results, so these cases are validated using curl or the browser developer tools Network tab.
+Since HTTP 401, 200, and 429 responses are not directly displayed in the API Gateway route configuration, actual API responses were verified using curl or the Network tab in browser developer tools.
 
-### Validation Cases
+Test Cases:
 
-| Case | Expected Result | Validation Method |
+| Test Case | Expected Result | Verification Method |
 |---|---|---|
-| Missing Authorization header | 401 Unauthorized | curl or Network tab |
+| Missing Authorization Header | 401 Unauthorized | curl or Network tab |
 | Expired JWT | 401 Unauthorized | curl or Network tab |
 | Valid JWT | 200 OK | curl or Network tab |
-| Usage limit exceeded | 429 Too Many Requests | curl or Network tab |
+| Usage Limit Exceeded | 429 Too Many Requests | curl or Network tab |
 
 <img src="./images/evidence/Authorization401-Unauthorized.png" width="600">
 
@@ -212,24 +156,22 @@ The API Gateway console does not directly show 401, 200, and 429 response result
 
 ---
 
-## 7. Lambda Execution Logs
+## 6. Lambda Execution Logs
 
-### Purpose
+Lambda execution logs provide evidence that the Serverless Backend is processing actual API requests.
 
-Lambda execution logs are evidence that the serverless backend is processing real requests.
+CloudWatch Logs can be used to analyze API request processing, Bedrock invocations, DynamoDB operations, and application errors.
 
-By checking Lambda logs together with CloudWatch Logs, I can analyze API request processing, Bedrock calls, DynamoDB persistence, and possible errors.
-
-### Validation Items
+Verification Items:
 
 | Lambda Function | Purpose |
-| ------------------- | ------------ |
-| correction Lambda | Handles writing correction requests |
-| conversation Lambda | Handles conversation generation requests |
-| level-test Lambda | Handles Korean level test requests |
-| usage Lambda | Retrieves user usage data |
-| history Lambda | Retrieves learning history |
-| profile Lambda | Retrieves user profile data |
+|---|---|
+| correction Lambda | Process writing correction requests |
+| conversation Lambda | Process conversation generation requests |
+| level-test Lambda | Process level test requests |
+| usage Lambda | Retrieve user usage data |
+| history Lambda | Retrieve learning records |
+| profile Lambda | Retrieve user profiles |
 
 <img src="./images/evidence/Correction-lambda-function-logs.png" width="600">
 
@@ -243,53 +185,48 @@ By checking Lambda logs together with CloudWatch Logs, I can analyze API request
 
 <img src="./images/evidence/Profile-lambda-function-logs.png" width="600">
 
-### Explanation
+Lambda execution logs confirmed that actual API requests were processed by Serverless functions.
 
-I verified through Lambda execution logs that real API requests are processed by serverless functions.
-These logs can be used as evidence for troubleshooting request-level failures, Bedrock invocation failures, or DynamoDB persistence issues.
+These logs provide diagnostic information for investigating request-level errors, Bedrock invocation failures, and DynamoDB write failures.
 
 ---
 
-## 8. DynamoDB Table Creation Evidence
+## 7. DynamoDB Table Creation Evidence
 
-### Purpose
+DynamoDB table creation evidence demonstrates that the persistence layer of the Serverless application was provisioned using Terraform.
 
-The DynamoDB table creation evidence shows that the persistence layer of the serverless application was provisioned with Terraform.
+The application data tables and the lock table used for Terraform state locking are displayed together.
 
-The screenshot includes both the application DynamoDB tables and the Terraform lock table used for remote state locking.
-
-### Validation Items
+Provisioned Tables:
 
 | Table | Purpose |
 |---|---|
-| koreanmate-dev-learning-records | Stores user learning records |
-| koreanmate-dev-usage-limits | Manages daily API usage limits |
-| koreanmate-dev-user-profiles | Stores user profile and learning settings |
-| koreanmate-dev-terraform-locks | Manages Terraform state locking |
+| koreanmate-dev-learning-records | Store user learning records |
+| koreanmate-dev-usage-limits | Manage daily API usage limits |
+| koreanmate-dev-user-profiles | Manage user profiles and learning preferences |
+| koreanmate-dev-terraform-locks | Manage Terraform state locking |
 
-### Application Data Tables
-
-The KoreanMate application directly uses the following three tables.
+Application Data Tables:
 
 | Table | Purpose |
 |---|---|
-| koreanmate-dev-learning-records | Stores user learning records |
-| koreanmate-dev-usage-limits | Manages daily API usage limits |
-| koreanmate-dev-user-profiles | Stores user profile and learning settings |
+| koreanmate-dev-learning-records | Store user learning records |
+| koreanmate-dev-usage-limits | Manage daily API usage limits |
+| koreanmate-dev-user-profiles | Manage user profiles and learning preferences |
 
-`koreanmate-dev-terraform-locks` is not used for application runtime data. It is a lock table used by Terraform remote state management to prevent concurrent infrastructure changes.
+The `koreanmate-dev-terraform-locks` table is not used to store application runtime data.
+
+It is a lock table used to prevent concurrent Terraform operations from conflicting during remote state management.
 
 <img src="./images/evidence/dynamodb-tables.png" width="600">
 
 ---
 
-## 9. DynamoDB Item Persistence Result
+## 8. DynamoDB Item Storage Verification
 
-### Purpose
+DynamoDB item storage verification provides evidence that actual API results were successfully persisted in the database, rather than simply confirming that the tables exist.
 
-The DynamoDB item persistence result is strong evidence that the API result is not only returned from Lambda, but also actually stored in the database.
-
-### Validation Flow
+Verification Flow:
 
 ```text
 Web Frontend or curl
@@ -300,47 +237,46 @@ Lambda
   ↓
 Bedrock
   ↓
-DynamoDB Persistence
+DynamoDB Storage
 ```
 
-### Example Fields to Check
+Example Fields:
 
 | Field | Description |
-| ------------------------ | -------------------------------------- |
+|---|---|
 | userId | Cognito user identifier |
 | recordId | Sort key based on creation time, feature type, and UUID |
 | type | correction / conversation / level-test |
 | inputText | User input |
-| outputText or outputData | AI response result |
-| createdAt | Creation timestamp |
+| outputText or outputData | AI-generated response |
+| createdAt | Record creation timestamp |
 
 <img src="./images/evidence/dynamodb-saved-item1.png" width="600">
 
 <img src="./images/evidence/dynamodb-saved-item2.png" width="600">
 
-### Explanation
+Learning results generated through the web interface or API requests were successfully stored in DynamoDB rather than remaining only within Lambda execution.
 
-I verified that learning results created through the web UI or API requests are stored in DynamoDB instead of remaining only inside Lambda processing.
-This confirms that the Serverless API, Bedrock invocation, Repository Layer, and DynamoDB persistence flow are correctly connected.
+This verifies the integration between the Serverless API, Bedrock invocation, Repository Layer, and DynamoDB persistence.
 
 ---
 
-## 10. Cost Control and Usage Limit Validation
+## 9. Cost Control and Usage Limit Verification
 
-### Purpose
+Purpose:
 
-AI API calls can increase cost quickly as usage grows, so I implemented a per-user daily usage limit.
+Since AI API costs can increase rapidly as request volumes grow, user-specific daily usage limits were implemented at the application level.
 
-This validation confirms that each AI feature request increments the feature-specific usage count and total usage count in the `UsageLimits` table.
+This verification confirms that feature-specific usage counts and total usage counts increase in the `UsageLimits` table whenever a user accesses an AI feature.
 
-### Validation Items
+Verification Items:
 
 | Item | Result |
 |---|---|
-| Per-user daily usage storage | Stored in the `UsageLimits` table using `userId + usageDate` |
-| Feature-specific call count increase | `correctionCount`, `conversationCount`, and `levelTestCount` increase |
-| Total call count increase | `totalCount` increases |
-| Limit exceeded response | Returns `429 Too Many Requests` when the daily limit is exceeded |
+| Daily Usage Storage per User | Usage data is stored in the `UsageLimits` table using `userId + usageDate` |
+| Feature-Specific Request Count | `correctionCount`, `conversationCount`, and `levelTestCount` increase |
+| Total Request Count | `totalCount` increases |
+| Usage Limit Exceeded | `429 Too Many Requests` is returned when the daily limit is exceeded |
 
 <img src="./images/evidence/usage-limit-before.png" width="600">
 
@@ -348,23 +284,22 @@ This validation confirms that each AI feature request increments the feature-spe
 
 <img src="./images/evidence/429-Too-Many-Requests.png" width="600">
 
-### Explanation
+User-specific daily usage limits were implemented using DynamoDB to control Bedrock invocation costs.
 
-I implemented a DynamoDB-based per-user daily usage limit to control Bedrock invocation costs.
-This is a key part of the project because it shows that the serverless design considers operational cost, not only application functionality.
+This demonstrates a Serverless architecture that considers operational costs in addition to application functionality.
 
 ---
 
-## 11. CloudWatch Logs
+## 10. CloudWatch Logs
 
-### Purpose
+Purpose:
 
-CloudWatch Logs provide operational evidence for Lambda execution results, error messages, and API processing flow.
+CloudWatch Logs provides operational evidence for monitoring Lambda execution results, error messages, and API request processing.
 
-### Validation Items
+Verification Items:
 
 | Log Group | Purpose |
-| ------------------------ | ------------------ |
+|---|---|
 | correction Lambda logs | Writing correction API execution logs |
 | conversation Lambda logs | Conversation generation API execution logs |
 | level-test Lambda logs | Level test API execution logs |
@@ -373,84 +308,83 @@ CloudWatch Logs provide operational evidence for Lambda execution results, error
 
 <img src="./images/evidence/cloudwatch-logs.png" width="600">
 
-### Explanation
+Lambda execution logs were configured to be accessible through CloudWatch Logs.
 
-I configured Lambda execution logs to be available in CloudWatch Logs.
-During operation, API errors, Bedrock invocation failures, usage limit handling, and authentication failures can be traced based on logs.
+These logs can be used to investigate API errors, Bedrock invocation failures, usage limit processing, and relevant authentication-related errors recorded by the Backend.
 
 ---
 
-## 12. X-Ray Trace Map
+## 11. X-Ray Trace Map
 
-### Purpose
+Purpose:
 
-The X-Ray Trace Map is observability evidence that visually confirms the serverless request processing flow and traces how each Lambda function handles requests.
+The X-Ray Trace Map provides observability evidence by visualizing Serverless request processing flows and tracing how individual Lambda functions handle requests.
 
-### Validation Items
+Verification Items:
 
 | Item | Description |
 |---|---|
 | Client Node | External request entry point |
 | Lambda Context | Lambda execution context |
-| Lambda Function | Serverless function running business logic |
-| Request Flow | Verifies which Lambda function handles the request |
-| Function Separation | Confirms feature-based Lambda separation such as conversation and correction |
+| Lambda Function | Function responsible for Serverless business logic |
+| Request Flow | Identify which Lambda function processes each request |
+| Function Separation | Verify separate Lambda functions for conversation, correction, and other features |
 
 <img src="./images/evidence/xray-trace-map.png" width="600">
 
-### Explanation
+The X-Ray Trace Map was used to verify the request flow to Lambda functions.
 
-I verified through the X-Ray Trace Map that API requests are delivered to Lambda.
-This validates an observability setup that can trace request-level execution paths and latency segments beyond simple log inspection.
+This demonstrates an observability configuration that supports request-level execution tracing and latency analysis beyond standard log inspection.
 
 ---
 
-## 13. SSM Parameter Store Configuration Evidence
+## 12. SSM Parameter Store Configuration Evidence
 
-### Purpose
+Purpose:
 
-The SSM Parameter Store evidence shows that environment-specific configuration values such as the Bedrock Model ID are separated from source code.
+SSM Parameter Store configuration evidence demonstrates that environment-specific configuration values, such as the Bedrock Model ID, are managed separately from the application source code.
 
-Storing the Model ID in SSM Parameter Store instead of hardcoding it in code makes it easier to change configuration per environment and manage operational settings more safely.
+Storing the Model ID in SSM Parameter Store instead of hardcoding it in the source code simplifies environment-specific configuration changes and supports centralized configuration management.
 
-### Validation Items
+Verification Items:
 
 | Item | Description |
 |---|---|
-| Parameter Name | Path where the Bedrock Model ID is stored |
-| Type | Whether the parameter uses the String type |
-| Value | Whether the actual Bedrock Model ID is stored |
-| Tier | Whether the Standard Parameter tier is used |
-| Description | Purpose of the parameter |
-| Version | Parameter version management information |
+| Parameter Name | Storage path for the Bedrock Model ID |
+| Type | Verify the use of the String parameter type |
+| Value | Verify that the Bedrock Model ID is stored |
+| Tier | Verify the use of the Standard parameter tier |
+| Description | Description of the parameter's purpose |
+| Version | Parameter version information |
 
 <img src="./images/evidence/ssm-parameter-store-detail.png" width="600">
 
-### Explanation
+The Bedrock Model ID was stored separately in SSM Parameter Store rather than being hardcoded in the application source code.
 
-I separated the Bedrock Model ID from application code by storing it in SSM Parameter Store.
-This allows the model configuration to be changed without modifying source code and supports environment-based configuration management.
+This allows the model configuration to be updated independently of the source code and supports environment-specific configuration management.
 
 ---
 
-## 14. IAM Role and Permission Separation Evidence
+## 13. IAM Role and Permission Separation Evidence
 
-### Purpose
+Purpose:
 
-The IAM Role and permission separation evidence shows that Lambda execution roles and policies were separated so that Lambda functions can access only the AWS resources they need.
+IAM Role and permission separation evidence demonstrates that Lambda execution roles and policies were configured to restrict access to the AWS resources required by the application.
 
-In a serverless environment, Lambda functions communicate directly with multiple AWS services such as DynamoDB, CloudWatch Logs, X-Ray, SSM Parameter Store, and Bedrock. Therefore, limiting the execution role permissions is important.
+In a Serverless environment, Lambda functions communicate directly with multiple AWS services, including DynamoDB, CloudWatch Logs, X-Ray, SSM Parameter Store, and Bedrock.
 
-### Validation Items
+Therefore, limiting the permission scope of Lambda execution roles is an important security consideration.
+
+Verification Items:
 
 | Item | Description |
 |---|---|
-| Lambda Execution Role | IAM Role used by Lambda functions at runtime |
-| CloudWatch Logs permissions | Create log groups, create log streams, and write logs |
-| DynamoDB permissions | Read and write access to learning records, usage limits, and user profile tables |
-| Bedrock permissions | `bedrock:InvokeModel` permission for AI model invocation |
-| Resource restriction | DynamoDB permissions restricted to KoreanMate-related table ARNs |
-| KMS permissions | KMS permissions for Lambda environment variable encryption and decryption |
+| Lambda Execution Role | IAM Role used to execute Lambda functions |
+| CloudWatch Logs Permissions | Create Lambda log groups, log streams, and write logs |
+| DynamoDB Permissions | Read and write access to learning records, usage limits, and user profile tables |
+| Bedrock Permissions | `bedrock:InvokeModel` permission for AI model invocation |
+| Resource Restrictions | Restrict DynamoDB permissions to KoreanMate-related table ARNs |
+| KMS Permissions | KMS permissions for Lambda environment variable encryption and decryption |
 
 <img src="./images/evidence/lambda-iam-role-summary.png" width="600">
 
@@ -458,7 +392,6 @@ In a serverless environment, Lambda functions communicate directly with multiple
 
 <img src="./images/evidence/lambda-iam-kms-policy.png" width="600">
 
-### Explanation
+Dedicated Lambda execution roles were configured with the permissions required to access DynamoDB, CloudWatch Logs, X-Ray, SSM Parameter Store, and Bedrock.
 
-I configured a dedicated Lambda execution role and granted only the required permissions for DynamoDB, CloudWatch Logs, X-Ray, SSM, and Bedrock.
-This demonstrates that the serverless application applies IAM design based on the principle of least privilege.
+This demonstrates an IAM security design that considers the principle of least privilege in a Serverless application.

@@ -1,448 +1,217 @@
-# KoreanMate Project Overview
+# KoreanMate Overview: Serverless vs EKS
 
-> 목적: KoreanMate 프로젝트의 전체 구조와 Serverless 버전, EKS 버전의 관계를 정리한다.
-> 기준 환경: AWS Seoul Region `ap-northeast-2`, Terraform 기반 IaC
+> Purpose: Explain why KoreanMate has two versions, how they differ, what each version validated, and what the measured costs show.
+>
+> Environment: AWS Seoul Region `ap-northeast-2`, `dev` environment, Terraform-based IaC.
 
 ---
 
-## 1. 프로젝트 개요
+## 1. Why Two Versions
 
-KoreanMate는 한국어를 학습하는 외국인 사용자를 대상으로 하는 AI 기반 한국어 학습 웹 애플리케이션이다.
+KoreanMate is an AI-powered Korean learning web app for non-native learners. It offers writing correction, situational conversation generation, and level tests. Results and usage data are stored per user.
 
-사용자는 다음 기능을 사용할 수 있다.
+The project was built twice on the same application logic, and each version answers a different question.
 
-* 한국어 글쓰기 교정
-* 상황별 한국어 회화 생성
-* 한국어 레벨 테스트
-* 사용자별 학습 기록 조회
-* 일일 AI 사용량 확인
+| Version | Question It Answers | Status |
+|---|---|---|
+| **Serverless** | How do you run a low-traffic AI service on AWS securely, observably, and cheaply? | Running |
+| **EKS** | Can the same backend be run as a container on Kubernetes, with GitOps, IRSA, and cluster observability? | Validated, documented, then decommissioned |
 
-이 프로젝트의 목적은 단순히 AI 기능을 구현하는 것이 아니라, 실제 클라우드 운영 관점에서 다음 역량을 보여주는 것이다.
+The EKS version does not replace the Serverless version. It adds no application features: it containerizes the existing backend APIs and validates a Kubernetes operating model around them.
 
-* AWS 기반 애플리케이션 아키텍처 설계
-* Terraform 기반 IaC 구성
-* 인증/인가 설계
-* AI API 사용량 제한과 비용 관리
-* CI/CD 자동화
-* 보안 스캔과 IAM 권한 관리
-* 운영 모니터링과 장애 대응 문서화
-* Kubernetes 기반 확장 운영 환경 검증
+---
 
-KoreanMate는 두 가지 운영 버전으로 구성한다.
+## 2. Shared Application Layer
+
+| Item | Both Versions |
+|---|---|
+| Backend Language | Node.js, TypeScript |
+| AI | Amazon Bedrock |
+| Data | DynamoDB (learning records, usage limits, user profiles) |
+| Config | SSM Parameter Store (Bedrock Model ID) |
+| Identity | Amazon Cognito; the JWT `sub` claim is used as the userId |
+| Core APIs | `/correction`, `/conversation`, `/level-test` |
+| IaC | Terraform |
+| CI/CD Authentication | GitHub OIDC (no long-term AWS Access Keys) |
+
+---
+
+## 3. Architecture Comparison
+
+### 3.1 Request Path
+
+**Serverless**
+
+<img src="./serverless/images/serverless-design/architecture-overview.png" width="900" alt="KoreanMate Serverless architecture">
 
 ```text
-KoreanMate
-├── Serverless Version
-│   └── 메인 운영 버전
-│
-└── EKS Version
-    └── Kubernetes 운영 역량 검증 버전
+User → CloudFront + WAF → S3 (Frontend)
+     → API Gateway HTTP API → Cognito JWT Authorizer
+     → Lambda (per feature) → Usage Limit Check → Bedrock → DynamoDB
 ```
 
----
+**EKS**
 
-## 2. 버전 구성 목적
-
-KoreanMate는 하나의 기능 서비스를 두 가지 인프라 방식으로 검증한다.
-
-| 버전                 | 목적                                                                          |
-| ------------------ | --------------------------------------------------------------------------- |
-| Serverless Version | 비용 최적화, 관리형 서비스 활용, 인증/보안, AI 사용량 제한, 기본 운영성을 보여주는 메인 버전                    |
-| EKS Version        | Kubernetes 배포, GitOps, 컨테이너 보안, IRSA, Prometheus/Grafana 관측성을 보여주는 확장 검증 버전 |
-
-두 버전은 경쟁 관계가 아니다.
-
-Serverless 버전은 실제로 계속 유지할 수 있는 비용 효율적인 메인 서비스이고, EKS 버전은 Kubernetes 운영 환경을 직접 구축하고 검증할 수 있다는 증거를 남기기 위한 확장 버전이다.
-
----
-
-## 3. Serverless Version 개요
-
-Serverless 버전은 KoreanMate의 메인 운영 버전이다.
-
-사용량이 적은 개인 포트폴리오 서비스에서는 항상 서버를 켜두는 구조보다, 요청이 있을 때만 비용이 발생하는 Serverless 구조가 더 적합하다.
-
-Serverless 버전의 주요 구성은 다음과 같다.
+<img src="./eks/images/eks-design/eks-architecture-overview.png" width="900" alt="KoreanMate EKS architecture">
 
 ```text
-User
-  ↓
-CloudFront + WAF
-  ↓
-S3 Static Frontend
-  ↓
-API Gateway HTTP API + JWT Authorizer
-  ↓
-Lambda Functions
-  ↓
-DynamoDB / Bedrock
+API Client → ALB :80 → Target Group (Pod IP) → Backend Pod :3000 (Express)
+           → Usage Limit Check → Bedrock → DynamoDB   (AWS access through IRSA)
 ```
 
-운영 구성은 다음과 같다.
+Logically, the EKS route is ALB → Ingress → Service `:80` → Pod `:3000`. Because the target type is `ip`, the ALB actually forwards traffic straight to the Pod IP addresses.
 
-```text
-Operations
-  ↓
-CloudWatch Logs / Metrics
-  ↓
-X-Ray
-  ↓
-Grafana Cloud
-  ↓
-CloudTrail
-  ↓
-AWS Budgets
-  ↓
-SNS Email Notification
-```
+### 3.2 Component Comparison
 
-Serverless 버전에서 보여주는 핵심 역량은 다음과 같다.
-
-| 영역              | 내용                                 |
-| --------------- | ---------------------------------- |
-| Hosting         | S3 + CloudFront 기반 정적 웹 호스팅        |
-| API             | API Gateway HTTP API + Lambda      |
-| Auth            | Cognito User Pool + JWT Authorizer |
-| Data            | DynamoDB 기반 사용자별 학습 기록 저장          |
-| AI              | Amazon Bedrock 기반 AI 응답 생성         |
-| Cost Control    | 사용자별 일일 사용량 제한, AWS Budgets        |
-| Security        | IAM, KMS, WAF, CloudTrail, S3 OAC  |
-| Observability   | CloudWatch, X-Ray, Grafana Cloud   |
-| CI/CD           | GitHub Actions, Terraform          |
-| Deploy Security | GitHub OIDC + IAM Deploy Role      |
+| Area | Serverless | EKS |
+|---|---|---|
+| Compute | 6 Lambda functions (correction, conversation, level-test, profile, history, usage) | 1 Express Pod (`replicas: 1`) on t3.small nodes, scaled from 1 to 3 nodes during validation |
+| Runtime Model | Runs per request | Long-running HTTP server |
+| API Entry | API Gateway HTTP API | ALB created from a Kubernetes Ingress (`internet-facing`, HTTP) |
+| Authentication Enforcement | JWT Authorizer at API Gateway; only valid requests reach Lambda | Designed to use JWT data in Express middleware or handlers |
+| Frontend | S3 + CloudFront (OAC) | Out of scope; the frontend can stay hosted separately |
+| AWS Permissions | Lambda Execution Role | IRSA: `koreanmate/backend` for the Backend Pod and `kube-system/aws-load-balancer-controller` for the ALB Controller |
+| Config Injection | Terraform passes values as Lambda environment variables (encrypted with KMS) | Deployment `env` in `deploy/k8s/backend/deployment.yaml` |
+| Deployment | GitHub Actions CI + manual Deploy (Terraform Plan/Apply, S3 Sync, CloudFront Invalidation) | GitHub Actions build → Trivy → ECR Push; Argo CD syncs `deploy/k8s/backend` from the `eks` branch |
+| Logs / Metrics | CloudWatch Logs, CloudWatch Metrics, X-Ray, Grafana Cloud | `kubectl logs`, Prometheus, Grafana, kube-state-metrics, node-exporter |
+| Alerting | CloudWatch Alarms → SNS Email | Not configured (Alertmanager was installed, but no alert routing is documented) |
+| Audit | CloudTrail (encrypted with a KMS Customer Managed Key) | Not covered in the EKS documents |
+| Edge Protection | AWS WAF on CloudFront | Not configured |
+| Security Scan | Trivy FS + IaC scan in CI | Trivy image scan in the image build workflow |
 
 ---
 
-## 4. EKS Version 개요
+## 4. What Each Version Validated
 
-EKS 버전은 KoreanMate Backend를 Kubernetes 환경에서 운영할 수 있도록 확장한 검증 버전이다.
+### 4.1 Serverless
 
-기존 Backend 기능을 새로 만드는 것이 아니라, Backend를 Docker image로 패키징하고 EKS에 배포하여 Kubernetes 운영 흐름을 검증한다.
+| Validation | Result |
+|---|---|
+| Web access through CloudFront | Home, login, dashboard, and an AI feature all worked |
+| API Gateway authorization | `401` for a missing header or expired JWT, `200` for a valid JWT |
+| Usage limit | Usage counters increased per request; `429` returned once the limit was exceeded |
+| Persistence | Learning records stored in DynamoDB under the Cognito `sub` |
+| Observability | Logs for all 6 Lambda functions, an X-Ray trace map, and Grafana Cloud dashboards |
+| Config / IAM | Bedrock Model ID stored in SSM; Lambda IAM policies scoped to the KoreanMate table ARNs |
 
-EKS 버전의 주요 구성은 다음과 같다.
+### 4.2 EKS
 
-```text
-User / API Client
-  ↓
-Application Load Balancer
-  ↓
-Kubernetes Ingress
-  ↓
-Kubernetes Service
-  ↓
-Backend Pod
-  ↓
-IRSA
-  ↓
-DynamoDB / SSM Parameter Store / Bedrock
-```
-
-배포 흐름은 다음과 같다.
-
-```text
-Developer
-  ↓
-GitHub Push
-  ↓
-GitHub Actions
-  ↓
-Docker Build
-  ↓
-Trivy Image Scan
-  ↓
-Amazon ECR Push
-  ↓
-Argo CD
-  ↓
-EKS Backend Deployment
-```
-
-관측성 흐름은 다음과 같다.
-
-```text
-EKS Cluster
-  ↓
-Prometheus
-  ↓
-Grafana
-  ↓
-Cluster / Namespace / Backend Pod Metrics
-```
-
-EKS 버전에서 보여주는 핵심 역량은 다음과 같다.
-
-| 영역            | 내용                                           |
-| ------------- | -------------------------------------------- |
-| Container     | Docker 기반 Backend 컨테이너화                      |
-| Registry      | Amazon ECR image 저장                          |
-| Kubernetes    | Deployment, Service, Ingress, ServiceAccount |
-| Ingress       | AWS Load Balancer Controller 기반 ALB 연동       |
-| IAM           | IRSA 기반 Pod 단위 AWS 권한 제어                     |
-| GitOps        | Argo CD Application Synced / Healthy 검증      |
-| Security      | Trivy image scan                             |
-| Observability | Prometheus / Grafana 기반 Pod metrics 확인       |
-| IaC           | Terraform 기반 EKS, NodeGroup, IRSA 구성         |
-| Cost Control  | 검증 후 NodeGroup 축소 또는 destroy                 |
+| Validation | Result |
+|---|---|
+| Cluster | Worker nodes `Ready` |
+| Image pipeline | GitHub Actions build, Trivy scan, and ECR push succeeded |
+| IRSA | Role ARN annotation on the ALB Controller ServiceAccount; Backend role trust limited to `system:serviceaccount:koreanmate:backend` |
+| Traffic | `/health` reached through Service port-forward and through the ALB; `/correction`, `/conversation`, and `/level-test` succeeded through the ALB |
+| GitOps | Argo CD Application `koreanmate-backend` was `Synced` / `Healthy` |
+| Observability | Prometheus targets `UP`; Grafana showed namespace and Backend Pod CPU, memory, and network metrics |
+| Cleanup | AWS CLI showed no remaining EKS cluster, ALB, available EBS volume, NAT Gateway, ECR repository, or `/aws/eks` log group |
 
 ---
 
-## 5. Serverless와 EKS의 역할 차이
+## 5. Cost Comparison
 
-| 항목            | Serverless Version                 | EKS Version                     |
-| ------------- | ---------------------------------- | ------------------------------- |
-| 역할            | 메인 운영 버전                           | Kubernetes 운영 검증 버전             |
-| 목적            | 비용 효율적인 AI 학습 서비스 운영               | 컨테이너/Kubernetes 운영 역량 증명        |
-| Compute       | AWS Lambda                         | EKS Worker Node + Backend Pod   |
-| API 진입점       | API Gateway HTTP API               | ALB Ingress                     |
-| Frontend      | S3 + CloudFront                    | EKS 범위에서 제외                     |
-| Backend 실행 방식 | Function 단위 실행                     | HTTP Server 컨테이너 실행             |
-| 배포 방식         | GitHub Actions + Terraform         | GitHub Actions + ECR + Argo CD  |
-| 인증            | Cognito JWT Authorizer             | EKS API 검증 기준에서는 Backend API 중심 |
-| AWS 권한        | Lambda Execution Role              | IRSA 기반 Pod IAM Role            |
-| 관측성           | CloudWatch / X-Ray / Grafana Cloud | Prometheus / Grafana            |
-| 보안 검증         | Trivy IaC / Filesystem Scan        | Trivy Image Scan                |
-| 비용 특성         | 요청 기반 비용 중심                        | Cluster, Node, ALB 지속 비용 발생     |
-| 유지 전략         | 계속 유지 가능                           | 검증 후 삭제 또는 최소화                  |
+All figures come from AWS Cost Explorer. Displayed amounts are rounded.
 
----
+### 5.1 EKS Validation Period (June 10 to 16, 2026)
 
-## 6. 왜 Serverless를 메인으로 유지하는가
+<img src="./eks/images/eks-design/daily-cost-comparison.png" width="900" alt="Daily AWS service costs from June 10 to June 16, 2026">
 
-KoreanMate는 초기 포트폴리오 서비스이며, 대규모 상용 트래픽을 전제로 하지 않는다.
+| Item | Value |
+|---|---:|
+| Total AWS cost for the period | $54.00 |
+| Amazon EKS service cost for the period | $43.30 |
+| Days with EKS charges | June 11 to 14 |
+| Peak day (June 13): total AWS cost | $17.90 |
+| Peak day: EKS cost | $14.40 |
+| Of which, base cluster (`AmazonEKS-Hours:perCluster`) | $2.40 |
+| Of which, Extended Support (`AmazonEKS-Hours:extendedSupport`) | $12.00 |
 
-따라서 메인 운영 버전은 Serverless가 더 적합하다.
+Period totals include other AWS services and are not only EKS.
 
-Serverless를 메인으로 유지하는 이유는 다음과 같다.
+<img src="./eks/images/eks-design/eks-usage-type-cost.png" width="900" alt="EKS base cluster and Extended Support costs on June 13, 2026">
 
-| 이유         | 설명                                                            |
-| ---------- | ------------------------------------------------------------- |
-| 비용 효율성     | 요청이 적을 때 Lambda, API Gateway, DynamoDB On-demand는 고정비 부담이 낮다. |
-| 운영 부담 감소   | 서버 패치, 노드 관리, 오토스케일링 운영 부담이 적다.                               |
-| 관리형 서비스 활용 | Cognito, DynamoDB, S3, CloudFront를 활용해 운영 복잡도를 줄일 수 있다.       |
-| 포트폴리오 설명력  | 비용 최적화, 인증, 보안, 관측성, CI/CD를 균형 있게 보여줄 수 있다.                   |
-| 지속 운영 가능성  | 개인 포트폴리오 서비스로 계속 유지하기에 적합하다.                                  |
+**Finding:** Extended Support made up 83.3% of the EKS cost and about 67.0% of the total AWS cost on June 13. It is charged when the cluster's Kubernetes version has moved out of Standard Support. Picking a version that is still in Standard Support would have removed about $12.00 per day. That figure is an estimate and was not tested by actually upgrading the cluster.
 
----
+### 5.2 Serverless Operating Period (June 17 to July 17, 2026)
 
-## 7. 왜 EKS 버전을 별도로 만드는가
+<img src="./serverless/images/serverless-design/serverless-monthly-cost.png" width="900" alt="Serverless daily AWS costs and service-level breakdown">
 
-Serverless만으로는 Kubernetes 운영 역량을 보여주기 어렵다.
+| Item | Value |
+|---|---:|
+| Total cost (including tax) | $10.32 |
+| Tax | $0.94 |
+| Total cost (excluding tax) | $9.38 |
+| Average daily cost (excluding tax) | $0.303 |
+| AWS WAF | $7.11 |
+| AWS KMS | $2.03 |
+| CloudWatch | $0.14 |
+| Amazon S3 | $0.11 |
 
-DevOps / Cloud Engineer 포트폴리오에서는 다음 역량도 중요하다.
+**Finding:** AWS WAF was the largest Serverless cost, at about 76% of the pre-tax total ($7.11 / $9.38). Compute, API, and database costs did not appear as major line items over this period.
 
-* 컨테이너 이미지 빌드와 배포
-* Kubernetes Deployment / Service / Ingress 이해
-* ALB Ingress Controller 운영
-* Pod 단위 IAM 권한 제어
-* GitOps 기반 배포 관리
-* 컨테이너 이미지 보안 스캔
-* Prometheus / Grafana 기반 관측성
-* Node capacity와 비용 관리
+### 5.3 Side by Side
 
-EKS 버전은 이 역량을 보여주기 위한 별도 확장 버전이다.
+| Item | Serverless | EKS Validation Environment |
+|---|---:|---:|
+| Observed daily AWS cost | $0.303 (31-day average, excluding tax) | $17.90 (total cost on June 13) |
+| Daily cost multiplied by 30 | $9.08 | $537.00 |
+| Status | Running | Decommissioned |
 
-다만 EKS는 클러스터와 NodeGroup이 존재하는 동안 비용이 계속 발생한다.
-따라서 상시 운영보다는 다음 흐름으로 관리한다.
+On these figures, the Serverless daily average was about 98.3% lower than the EKS peak day.
 
-```text
-EKS 구축
-  ↓
-Backend 배포
-  ↓
-ALB API 검증
-  ↓
-Argo CD GitOps 검증
-  ↓
-Prometheus / Grafana 관측성 검증
-  ↓
-Evidence 캡처
-  ↓
-문서화
-  ↓
-NodeGroup 축소 또는 terraform destroy
-```
+**Limits of this comparison:**
+- The two measurement periods are different, and the workloads were not identical.
+- The June 13 figure is the peak day, not an average.
+- The tax treatment of the June 13 cost and the share of cost belonging to this project alone were not checked separately.
+- The 30-day amounts are daily cost multiplied by 30, not real bills.
+
+This is not a benchmark under the same workload, and it does not promise a cost reduction rate.
 
 ---
 
-## 8. 공통 애플리케이션 기능
+## 6. Decision
 
-두 버전은 인프라 구조는 다르지만, 핵심 Backend 기능은 동일한 KoreanMate 서비스를 기반으로 한다.
-
-| 기능           | 설명                              |
-| ------------ | ------------------------------- |
-| Correction   | 사용자가 입력한 한국어 문장을 AI가 교정한다.      |
-| Conversation | 사용자가 입력한 상황을 기반으로 한국어 회화를 생성한다. |
-| Level Test   | 사용자의 한국어 입력을 기반으로 학습 수준을 평가한다.  |
-| History      | 사용자별 학습 기록을 저장하고 조회한다.          |
-| Usage        | 사용자별 일일 AI 사용량을 제한하고 조회한다.      |
-
-Serverless 버전에서는 위 기능이 Lambda로 실행된다.
-
-EKS 버전에서는 위 기능 중 주요 API를 Express 기반 Backend Pod에서 실행한다.
+| Decision | Reason |
+|---|---|
+| Keep the Serverless version running | The traffic is low and comes in bursts (designed for 1 to 20 users and about 50 to 300 requests per day), so paying per request fits |
+| Decommission the EKS version | The control plane, nodes, and ALB cost money for as long as they exist, even with no traffic. The validation goals were met and documented. |
 
 ---
 
-## 9. 공통 AWS 서비스
+## 7. Troubleshooting Index
 
-두 버전 모두 일부 AWS 서비스를 공통으로 사용한다.
+| # | Version | Issue | Root Cause |
+|---|---|---|---|
+| 1 | Serverless | `AlreadyExists` errors during Terraform apply in GitHub Actions | The runner could not see the local Terraform state. Fixed with an S3 remote backend and a DynamoDB lock table. |
+| 2 | Serverless | `dev-user-001` fallback left in the code | Some services used a default userId. The Cognito `sub` is now passed from the handler, and `401` is returned if it is missing. |
+| 3 | Serverless | Trivy findings AWS-0015 and AWS-0132 | A Customer Managed KMS Key was applied to CloudTrail; the other buckets were kept on SSE-S3 for documented reasons |
+| 4 | Serverless | Grafana Cloud `logs:DescribeLogGroups` denied | The role allowed metrics only. Logs read permissions were added. |
+| 5 | EKS | Backend Pod `ZodError` | `BEDROCK_MODEL_ID` was missing from the Deployment `env` |
+| 6 | EKS | GitHub OIDC assume-role failed, then ECR login failed | The trust policy allowed only `main` (work was on `eks`), and `ecr:GetAuthorizationToken` plus the push permissions were missing |
+| 7 | EKS | Argo CD `CreateContainerConfigError` | The `argocd-redis` Secret was missing |
+| 8 | EKS | Pods `Pending` | A t3.small node allows 11 Pods; Pod count ran out before CPU or memory did |
 
-| AWS 서비스             | 사용 목적                    |
-| ------------------- | ------------------------ |
-| Amazon Bedrock      | AI 응답 생성                 |
-| DynamoDB            | 학습 기록, 사용량, 사용자 프로필 저장   |
-| SSM Parameter Store | Bedrock Model ID 등 설정 관리 |
-| IAM                 | AWS 서비스 접근 권한 제어         |
-| CloudWatch          | 로그와 기본 운영 지표 확인          |
-| Terraform           | 인프라 리소스 코드화              |
-
-차이는 실행 환경이다.
-
-```text
-Serverless
-→ Lambda Execution Role이 AWS 서비스에 접근
-
-EKS
-→ Backend Pod가 IRSA Role을 통해 AWS 서비스에 접근
-```
+Details: [Serverless Troubleshooting](./serverless/troubleshooting.md) · [EKS Troubleshooting](./eks/troubleshooting.md)
 
 ---
 
-## 10. Repository 구조
+## 8. Limitations
 
-권장 구조는 다음과 같다.
-
-```text
-docs/
-├── overview.md
-├── serverless/
-│   ├── project-plan.md
-│   ├── serverless-design.md
-│   ├── runbook.md
-│   ├── troubleshooting.md
-│   └── evidence.md
-│
-└── eks/
-    ├── project-plan.md
-    ├── eks-design.md
-    ├── runbook.md
-    ├── troubleshooting.md
-    ├── evidence.md
-    └── images/
-
-deploy/
-└── k8s/
-    ├── backend/
-    │   ├── namespace.yaml
-    │   ├── service-account.yaml
-    │   ├── deployment.yaml
-    │   ├── service.yaml
-    │   └── ingress.yaml
-    │
-    ├── argocd/
-    │   └── backend-application.yaml
-    │
-    └── monitoring/
-        └── values.yaml
-
-infra/
-├── serverless/
-└── eks/
-```
+| Version | Main Limitations | Planned Improvements |
+|---|---|---|
+| Serverless | Bedrock IAM `Resource = "*"`; usage counts and records are written separately; AI responses are checked by type only; history is limited to the 20 most recent records; no automated rollback | Model-ARN scoped IAM, `TransactWriteItems`, Zod runtime validation, pagination, Lambda Version/Alias rollback |
+| EKS | HTTP only through the ALB DNS name; single replica; manual node scaling; secrets kept in Deployment env; default networking; manual cleanup | ACM HTTPS + Route 53, HPA, Cluster Autoscaler or Karpenter, External Secrets, NetworkPolicy, automated cleanup |
 
 ---
 
-## 11. 문서 구성
+## 9. Reading Guide
 
-| 문서                                   | 목적                                      |
-| ------------------------------------ | --------------------------------------- |
-| `docs/overview.md`                   | Serverless 버전과 EKS 버전의 관계, 목적, 역할 차이 정리 |
-| `docs/serverless/project-plan.md`    | Serverless 버전의 목적, 요구사항, 범위, 일정 정리      |
-| `docs/serverless/serverless-design.md`    | Serverless 아키텍처, 요청 흐름, 보안, 비용, 관측성 설계  |
-| `docs/serverless/runbook.md`         | Serverless 운영 장애 대응 절차                  |
-| `docs/serverless/troubleshooting.md` | Serverless 구축 중 실제 문제와 해결 과정            |
-| `docs/serverless/evidence.md`        | Serverless 검증 캡처 정리                     |
-| `docs/eks/project-plan.md`           | EKS 버전의 목적, 요구사항, 범위, 일정 정리             |
-| `docs/eks/eks-design.md`           | EKS 아키텍처, GitOps, IRSA, Monitoring 설계   |
-| `docs/eks/runbook.md`                | EKS 운영 장애 대응 절차                         |
-| `docs/eks/troubleshooting.md`        | EKS 구축 중 실제 문제와 해결 과정                   |
-| `docs/eks/evidence.md`               | EKS 검증 캡처 정리                            |
+| If you want to see... | Read |
+|---|---|
+| Goals, scope, requirements, schedule, risks | [Serverless Plan](./serverless/project-plan.en.md) · [EKS Plan](./eks/project-plan.en.md) |
+| Architecture and design decisions | [Serverless Design](./serverless/serverless-design.en.md) · [EKS Design](./eks/eks-design.en.md) |
+| Screenshots and CLI proof | [Serverless Evidence](./serverless/evidence.en.md) · [EKS Evidence](./eks/evidence.en.md) |
+| How incidents would be diagnosed | [Serverless Runbook](./serverless/runbook.en.md) · [EKS Runbook](./eks/runbook.en.md) |
+| Real problems and how they were solved | [Serverless Troubleshooting](./serverless/troubleshooting.en.md) · [EKS Troubleshooting](./eks/troubleshooting.en.md) |
 
----
-
-## 12. 최종 포트폴리오 설명 방향
-
-면접이나 README에서 KoreanMate를 설명할 때는 다음 흐름이 가장 자연스럽다.
-
-```text
-1. KoreanMate는 한국어 학습자를 위한 AI 학습 보조 서비스다.
-2. 메인 운영 버전은 비용 효율적인 AWS Serverless 구조로 만들었다.
-3. Cognito, DynamoDB, Bedrock, CloudWatch, WAF, Budgets, SNS를 활용해 운영성을 고려했다.
-4. 추가로 EKS 버전을 만들어 같은 Backend를 Kubernetes 환경에 배포했다.
-5. EKS 버전에서는 Docker, ECR, ALB Ingress, IRSA, Argo CD, Prometheus/Grafana, Trivy를 검증했다.
-6. EKS는 비용이 지속적으로 발생하므로 검증과 문서화 후 삭제 또는 최소화하는 전략을 사용했다.
-```
-
-핵심 메시지는 다음과 같다.
-
-```text
-Serverless 버전은 비용 최적화된 메인 운영 서비스이고,
-EKS 버전은 Kubernetes 운영 역량을 증명하기 위한 확장 검증 환경이다.
-```
-
----
-
-## 13. 프로젝트의 핵심 차별점
-
-KoreanMate 프로젝트의 핵심 차별점은 다음과 같다.
-
-* 하나의 AI 학습 서비스를 Serverless와 EKS 두 가지 운영 방식으로 검증했다.
-* Serverless 버전에서는 비용 최적화와 관리형 서비스 운영 설계를 보여준다.
-* EKS 버전에서는 Kubernetes, GitOps, 컨테이너 보안, 관측성을 보여준다.
-* 사용자별 AI 사용량 제한을 직접 구현하여 Bedrock 비용 증가를 제어했다.
-* Cognito JWT `sub` 기반으로 사용자 데이터를 분리했다.
-* Terraform으로 주요 AWS 리소스를 코드화했다.
-* GitHub Actions를 통해 CI/CD와 이미지 배포를 자동화했다.
-* GitHub OIDC와 IRSA를 사용해 장기 AWS Access Key 사용을 줄였다.
-* Trivy 보안 스캔을 CI/CD 흐름에 포함했다.
-* Runbook, Troubleshooting, Evidence 문서를 통해 운영 대응과 검증 과정을 문서화했다.
-
----
-
-## 14. 운영 및 비용 관리 원칙
-
-KoreanMate는 포트폴리오 프로젝트이지만 실제 운영 관점의 비용 관리 원칙을 적용한다.
-
-| 항목              | 원칙                                 |
-| --------------- | ---------------------------------- |
-| Serverless      | 메인 운영 버전으로 유지 가능                   |
-| EKS             | 검증 완료 후 NodeGroup 축소 또는 destroy    |
-| Bedrock         | 사용자별 일일 사용량 제한 적용                  |
-| CloudWatch Logs | 필요한 로그만 남기고 retention 설정           |
-| Monitoring      | Grafana/Prometheus는 EKS 검증 후 삭제 가능 |
-| ALB             | EKS 검증 후 삭제 대상                     |
-| Evidence        | 리소스 삭제 전 캡처와 문서화 완료                |
-
-EKS 비용 관리 흐름은 다음과 같다.
-
-```text
-1. EKS Cluster 생성
-2. Backend 배포 검증
-3. Argo CD / Monitoring 검증
-4. Evidence 캡처
-5. 문서화
-6. NodeGroup 축소 또는 terraform destroy
-```
-
----
-
-## 15. Overview Summary
-
-```text
-KoreanMate는 AI 기반 한국어 학습 서비스를 AWS에서 운영하는 포트폴리오 프로젝트다.
-
-Serverless 버전은 메인 운영 버전으로, 비용 최적화와 관리형 서비스 기반 운영 설계를 보여준다.
-
-EKS 버전은 확장 검증 버전으로, Kubernetes 배포, GitOps, 컨테이너 보안, IRSA, Prometheus/Grafana 관측성을 보여준다.
-
-두 버전은 서로 대체 관계가 아니라, 같은 서비스를 서로 다른 운영 방식으로 검증하는 구조다.
-```
+Back to [README](../README.md)
