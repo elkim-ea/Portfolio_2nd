@@ -1,6 +1,7 @@
 # KoreanMate EKS Design
 
 > 목적: KoreanMate EKS 버전의 설계 의도, Kubernetes 리소스 구성, 요청 처리 흐름, GitOps 배포 흐름, IRSA 기반 AWS 권한 제어, 관측성/보안/비용 관리
+>
 > 기준 환경: AWS Seoul Region `ap-northeast-2`, EKS `dev` 환경, Terraform 기반 IaC
 
 ---

@@ -1,6 +1,7 @@
 # KoreanMate EKS Evidence
 
 > Purpose: Provide evidence that Kubernetes-based deployment, GitHub Actions image builds, ECR Push, ALB Ingress, IRSA, Argo CD GitOps, and Prometheus/Grafana observability were successfully implemented and validated in the KoreanMate EKS version.
+>
 > Environment: AWS Seoul Region `ap-northeast-2`, EKS `dev` environment, Terraform-based IaC.
 
 ---

@@ -1,6 +1,7 @@
 # KoreanMate EKS Runbook
 
 > Purpose: Document diagnostic procedures, root cause analysis, temporary mitigation, and recovery procedures for major incidents that may occur during KoreanMate EKS operations.
+>
 > Environment: AWS Seoul Region `ap-northeast-2`, EKS `dev` environment, Terraform-based Kubernetes infrastructure.
 
 ---

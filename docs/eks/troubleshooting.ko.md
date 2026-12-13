@@ -1,6 +1,7 @@
 # KoreanMate EKS - Troubleshooting Notes
 
 > 작성 기준: 문제 → 시도했던 방법들 → 비교 → 알게 된 점
+>
 > 기준 환경: AWS Seoul Region `ap-northeast-2`, EKS `dev` 환경, Terraform 기반 IaC
 
 ---

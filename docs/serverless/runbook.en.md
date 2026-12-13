@@ -1,6 +1,7 @@
 # KoreanMate Serverless Runbook
 
 > Purpose: Document diagnostic procedures, root cause analysis, temporary mitigation, and recovery procedures for major incidents that may occur during KoreanMate Serverless operations.
+>
 > Environment: AWS Seoul Region `ap-northeast-2`, `dev` environment, Terraform-based Serverless architecture.
 
 ---

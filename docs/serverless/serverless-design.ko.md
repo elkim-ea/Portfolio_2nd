@@ -1,6 +1,7 @@
 # KoreanMate Serverless Design
 
 > 목적: KoreanMate Serverless 버전의 설계 의도, AWS 리소스 구성, 요청 처리 흐름, 보안/관측성/비용 최적화 
+>
 > 기준 환경: AWS Seoul Region `ap-northeast-2`, `dev` 환경, Terraform 기반 IaC
 
 ---

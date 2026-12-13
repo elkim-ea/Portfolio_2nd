@@ -1,6 +1,7 @@
 # KoreanMate Serverless Evidence
 
 > Purpose: Provide evidence that the KoreanMate Serverless version was successfully deployed in an AWS environment, that user requests are processed through API Gateway, Lambda, Bedrock, and DynamoDB, and that operational observability is available through CloudWatch and X-Ray.
+>
 > Environment: AWS Seoul Region `ap-northeast-2`, `dev` environment, Terraform-based IaC.
 
 ---

@@ -1,6 +1,7 @@
 # KoreanMate EKS Runbook
 
 > 목적: KoreanMate EKS 버전 운영 중 발생할 수 있는 주요 장애 상황에 대해 확인 순서, 원인 분석 방법, 임시 대응, 복구 절차를 정리
+>
 > 기준 환경: AWS Seoul Region `ap-northeast-2`, EKS `dev` 환경, Terraform 기반 Kubernetes 구조
 
 ---

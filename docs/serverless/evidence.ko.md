@@ -1,6 +1,7 @@
 # KoreanMate Serverless Evidence
 
 > 목적: KoreanMate Serverless 버전이 실제 AWS 환경에 배포되었고, 사용자가 웹에서 기능을 실행하면 API Gateway, Lambda, Bedrock, DynamoDB까지 정상적으로 연결되며, CloudWatch/X-Ray 기반으로 운영 관측이 가능하다는 것을 증명
+>
 > 기준 환경: AWS Seoul Region `ap-northeast-2`, `dev` 환경, Terraform 기반 IaC
 
 ---
